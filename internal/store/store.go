@@ -1,0 +1,60 @@
+package store
+
+import (
+	"context"
+	"errors"
+
+	"github.com/MikoYeah/WePaper/internal/model"
+)
+
+var (
+	ErrNotFound = errors.New("record not found")
+	ErrConflict = errors.New("record conflict")
+)
+
+// Store defines the persistence contract.
+// SQLite is the default single-binary implementation; PostgreSQL can implement
+// this exact interface for multi-node horizontal scaling without touching handlers.
+type Store interface {
+	Close() error
+
+	// Settings
+	GetSettings(ctx context.Context) (model.Settings, error)
+	SaveSettings(ctx context.Context, s model.Settings) error
+
+	// Questions
+	ListQuestions(ctx context.Context) ([]model.Question, error)
+	GetQuestion(ctx context.Context, id int64) (*model.Question, error)
+	CreateQuestion(ctx context.Context, q *model.Question) error
+	UpdateQuestion(ctx context.Context, q *model.Question) error
+	DeleteQuestion(ctx context.Context, id int64) error
+
+	// Papers
+	ListPapers(ctx context.Context) ([]model.Paper, error)
+	GetPaper(ctx context.Context, id int64) (*model.Paper, error)
+	CreatePaper(ctx context.Context, p *model.Paper) error
+	UpdatePaper(ctx context.Context, p *model.Paper) error
+	DeletePaper(ctx context.Context, id int64) error
+
+	// Exam Sessions
+	ListSessions(ctx context.Context) ([]model.ExamSession, error)
+	GetSession(ctx context.Context, id int64) (*model.ExamSession, error)
+	GetSessionByCode(ctx context.Context, code string) (*model.ExamSession, error)
+	CreateSession(ctx context.Context, s *model.ExamSession) error
+	UpdateSessionStatus(ctx context.Context, id int64, status string) error
+	DeleteSession(ctx context.Context, id int64) error
+
+	// Attempts (Candidate submissions & live state)
+	ListAttempts(ctx context.Context) ([]model.Attempt, error)
+	GetAttempt(ctx context.Context, id int64) (*model.Attempt, error)
+	GetAttemptByToken(ctx context.Context, token string) (*model.Attempt, error)
+	FindAttemptByStudent(ctx context.Context, sessionID int64, studentNo string) (*model.Attempt, error)
+	CreateAttempt(ctx context.Context, a *model.Attempt) error
+	UpdateAttemptAnswers(ctx context.Context, token string, answers map[string]string) error
+	AppendProctorEvent(ctx context.Context, token string, ev model.ProctorEvent) (int, error)
+	SubmitAttempt(ctx context.Context, a *model.Attempt) error
+	SaveGrading(ctx context.Context, id int64, scores map[string]float64, comments map[string]string, gradingStatus string) error
+
+	// Utility
+	ResetToSeed(ctx context.Context) error
+}

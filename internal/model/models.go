@@ -1,0 +1,119 @@
+package model
+
+import "time"
+
+type Settings struct {
+	OrgName       string `json:"orgName"`
+	DefaultHeader string `json:"defaultHeader"`
+	DefaultFooter string `json:"defaultFooter"`
+	TypstFont     string `json:"typstFont"`
+	TypstSize     string `json:"typstSize"`
+	WebhookURL    string `json:"webhookUrl"`
+}
+
+type Question struct {
+	ID         int64     `json:"id"`
+	Type       string    `json:"type"` // single | multiple | true_false | fill | short
+	Content    string    `json:"content"`
+	Options    []string  `json:"options"`
+	Answer     string    `json:"answer"`
+	Analysis   string    `json:"analysis"`
+	Difficulty int       `json:"difficulty"` // 1..5
+	Tags       []string  `json:"tags"`
+	CreatedAt  time.Time `json:"createdAt"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+}
+
+// PublicQuestion is the sanitized version sent to candidates (never contains Answer or Analysis).
+type PublicQuestion struct {
+	ID         int64    `json:"id"`
+	Type       string   `json:"type"`
+	Content    string   `json:"content"`
+	Options    []string `json:"options"`
+	Section    string   `json:"section"`
+	Score      float64  `json:"score"`
+	BlankLines int      `json:"blankLines"`
+}
+
+type PaperLayout struct {
+	PageSize       string `json:"pageSize"`       // 8K | A3 | B4 | A4 | 16K
+	Mode           string `json:"mode"`           // student | teacher
+	ShowSeal       bool   `json:"showSeal"`
+	ShowScoreTable bool   `json:"showScoreTable"`
+	ShowFooter     bool   `json:"showFooter"`
+	ShowNotice     bool   `json:"showNotice"`
+	SecretMark     string `json:"secretMark"`
+	FontSize       string `json:"fontSize"`
+	LineHeight     string `json:"lineHeight"`
+	MarginMm       int    `json:"marginMm"`
+	AnswerStyle    string `json:"answerStyle"` // lines | blank | grid
+}
+
+type PaperItem struct {
+	QuestionID int64   `json:"questionId"`
+	Section    string  `json:"section"`
+	Score      float64 `json:"score"`
+	BlankLines int     `json:"blankLines"`
+}
+
+type Paper struct {
+	ID        int64       `json:"id"`
+	Title     string      `json:"title"`
+	Subtitle  string      `json:"subtitle"`
+	Status    string      `json:"status"` // draft | review | locked | archived
+	Duration  int         `json:"duration"`
+	Layout    PaperLayout `json:"layout"`
+	Items     []PaperItem `json:"items"`
+	CreatedAt time.Time   `json:"createdAt"`
+	UpdatedAt time.Time   `json:"updatedAt"`
+}
+
+type ProctorConfig struct {
+	Fullscreen   bool `json:"fullscreen"`
+	DetectSwitch bool `json:"detectSwitch"`
+	DisableCopy  bool `json:"disableCopy"`
+}
+
+type ExamSession struct {
+	ID         int64         `json:"id"`
+	PaperID    int64         `json:"paperId"`
+	Title      string        `json:"title"`
+	AccessCode string        `json:"accessCode"`
+	Duration   int           `json:"duration"` // minutes
+	Status     string        `json:"status"`   // active | closed
+	Proctor    ProctorConfig `json:"proctor"`
+	CreatedAt  time.Time     `json:"createdAt"`
+}
+
+type ProctorEvent struct {
+	Type      string    `json:"type"` // tab_switch | exit_fullscreen | copy_attempt
+	Timestamp time.Time `json:"timestamp"`
+}
+
+type Attempt struct {
+	ID                 int64              `json:"id"`
+	Token              string             `json:"token,omitempty"`
+	SessionID          int64              `json:"sessionId"`
+	PaperID            int64              `json:"paperId"`
+	StudentName        string             `json:"studentName"`
+	StudentNo          string             `json:"studentNo"`
+	Status             string             `json:"status"` // in_progress | submitted
+	StartedAt          time.Time          `json:"startedAt"`
+	DeadlineAt         time.Time          `json:"deadlineAt"`
+	SubmittedAt        *time.Time         `json:"submittedAt,omitempty"`
+	Answers            map[string]string  `json:"answers"`
+	ObjectiveScore     float64            `json:"objectiveScore"`
+	SubjectiveScores   map[string]float64 `json:"subjectiveScores"`
+	SubjectiveComments map[string]string  `json:"subjectiveComments"`
+	SwitchCount        int                `json:"switchCount"`
+	ProctorEvents      []ProctorEvent     `json:"proctorEvents"`
+	GradingStatus      string             `json:"gradingStatus"` // pending | graded
+}
+
+func (a *Attempt) TotalScore() float64 {
+	total := a.ObjectiveScore
+	for _, s := range a.SubjectiveScores {
+		total += s
+	}
+	return total
+}
