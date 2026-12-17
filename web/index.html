@@ -240,8 +240,12 @@
     let editingPaper = null;
     let builderFilter = { kw: '', type: 'all' };
     let dragSrcIdx = null;
-    let gradingTab = 'workspace';
+    let gradingTab = 'workspace'; // workspace | byQuestion | analytics
     let gradingFilter = 'all';
+    let gradingQFilter = 'all';   // all | wrong | objective | subjective
+    let gradingFocusQIdx = -1;    // -1 = show all filtered, >=0 = focus single question
+    let byQuestionPaperId = null;
+    let byQuestionId = null;
     let selectedAttemptId = null;
 
     // --- API Helper ---
@@ -329,14 +333,39 @@
     function calcAttemptTotal(a) { return Number(a.objectiveScore || 0) + Object.values(a.subjectiveScores || {}).reduce((s, v) => s + Number(v || 0), 0); }
     function calcPaperTotal(p) { return (p.items || []).reduce((s, it) => s + Number(it.score || 0), 0); }
     function getQuestionById(id) { return db.questions.find(q => q.id === Number(id)); }
-    function isObjCorrect(q, ans) {
+    function splitBlanks(s) { return String(s || '').replace(/；/g, ';').split(';').map(x => x.trim()); }
+    function autoScoreQuestion(q, it, ans) {
+      if (!q || q.type === 'short') return null;
       const u = String(ans || '').trim().toUpperCase(), a = String(q.answer || '').trim().toUpperCase();
-      if (!u) return false;
+      if (!u) return 0;
       if (q.type === 'multiple') {
         const us = new Set(u.split(',').filter(Boolean)), as = new Set(a.split(',').filter(Boolean));
-        return us.size === as.size && [...us].every(x => as.has(x));
+        return (us.size === as.size && [...us].every(x => as.has(x))) ? Number(it.score) : 0;
       }
-      return u === a;
+      if (q.type === 'fill') {
+        const up = splitBlanks(u), ap = splitBlanks(a);
+        if (ap.length > 1) {
+          let m = 0;
+          ap.forEach((exp, i) => { if (i < up.length && up[i] === exp) m++; });
+          return m ? Math.round((Number(it.score) * m / ap.length) * 10) / 10 : 0;
+        }
+        return u === a ? Number(it.score) : 0;
+      }
+      return u === a ? Number(it.score) : 0;
+    }
+    function getEffectiveItemScore(attempt, q, it) {
+      const k = String(q.id);
+      if (q.type === 'short') {
+        return attempt.subjectiveScores && attempt.subjectiveScores[k] !== undefined ? Number(attempt.subjectiveScores[k]) : null;
+      }
+      if (attempt.overrideScores && attempt.overrideScores[k] !== undefined) {
+        return Number(attempt.overrideScores[k]);
+      }
+      return autoScoreQuestion(q, it, attempt.answers[k]);
+    }
+    function isObjCorrect(q, ans) {
+      if (!q || q.type === 'short') return false;
+      return autoScoreQuestion(q, { score: 1 }, ans) === 1;
     }
 
     function formatMath(str) {
@@ -1011,14 +1040,15 @@ D. Hash
       renderSessionsView(document.getElementById('content-area')); toast(status==='active'?'已开启场次':'已关闭场次');
     }
 
-    // --- Module 6: Grading & Analytics ---
+    // --- Module 6: Grading (Full-Paper + Per-Question Pipeline) & Analytics ---
     function renderGradingView(area) {
       area.innerHTML = `
         <div class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <div class="inline-flex p-0.5 rounded-md bg-muted-light dark:bg-muted-dark text-xs">
-                <button onclick="gradingTab='workspace'; renderGradingView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${gradingTab==='workspace'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">分屏阅卷</button>
+                <button onclick="gradingTab='workspace'; renderGradingView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${gradingTab==='workspace'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">按卷批阅</button>
+                <button onclick="gradingTab='byQuestion'; renderGradingView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${gradingTab==='byQuestion'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">按题流水批阅</button>
                 <button onclick="gradingTab='analytics'; renderGradingView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${gradingTab==='analytics'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">成绩统计</button>
               </div>
               ${gradingTab==='workspace' ? `<div class="flex items-center gap-1 text-xs">${[['all','全部'],['pending','待阅'],['graded','已阅'],['alert','切屏']].map(([k,l])=>`<button onclick="gradingFilter='${k}'; renderGradingView(document.getElementById('content-area'))" class="px-2 py-1 rounded border ${gradingFilter===k?'border-zinc-900 dark:border-zinc-100 font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">${l}</button>`).join('')}</div>` : ''}
@@ -1029,37 +1059,189 @@ D. Hash
         </div>
       `;
       const sub = document.getElementById('grading-sub-content');
-      if (gradingTab === 'workspace') renderGradingWorkspace(sub); else renderGradingAnalytics(sub);
+      if (gradingTab === 'workspace') renderGradingWorkspace(sub);
+      else if (gradingTab === 'byQuestion') renderGradingByQuestion(sub);
+      else renderGradingAnalytics(sub);
+    }
+
+    function renderFillGradedStem(q, studentAns) {
+      const blanks = q.content.match(/_{3,}/g) || [];
+      if (!blanks.length) return formatMath(q.content);
+      const uParts = splitBlanks(studentAns);
+      const aParts = splitBlanks(q.answer);
+      let idx = 0;
+      return formatMath(q.content).replace(/_{3,}/g, () => {
+        const i = idx++;
+        const u = uParts[i] || '';
+        const exp = aParts[i] || '';
+        const ok = u && exp && u.toUpperCase() === exp.toUpperCase();
+        return `<span class="inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded border font-mono text-xs ${ok ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'border-seal/40 bg-seal/10 text-seal'}">${escapeHtml(u || '未填')}${ok ? ' ✓' : ` <span class="text-[10px] opacity-80">(正: ${escapeHtml(exp)})</span>`}</span>`;
+      });
+    }
+
+    function renderSingleQuestionGradeCard(cur, it, idx) {
+      const q = getQuestionById(it.questionId);
+      if (!q) return '';
+      const k = String(q.id);
+      const stuAns = cur.answers[k] || '';
+      const effScore = getEffectiveItemScore(cur, q, it);
+      const displayScore = effScore === null ? '' : effScore;
+      const isFull = effScore !== null && effScore >= Number(it.score);
+      const isZero = effScore !== null && effScore === 0;
+      const cmt = (cur.subjectiveComments && cur.subjectiveComments[k]) || '';
+      const badgeCls = effScore === null
+        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+        : isFull ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+        : isZero ? 'bg-seal/12 text-seal'
+        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+
+      let bodyHtml = '';
+      if (q.type === 'single' || q.type === 'multiple' || q.type === 'true_false') {
+        const stuSet = new Set(String(stuAns).toUpperCase().split(',').map(x=>x.trim()).filter(Boolean));
+        const ansSet = new Set(String(q.answer).toUpperCase().split(',').map(x=>x.trim()).filter(Boolean));
+        bodyHtml = `
+          <div class="text-[13px] leading-relaxed mb-2.5">${formatMath(q.content)}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mb-2.5">
+            ${(q.options || []).map((opt, oi) => {
+              const code = q.type === 'true_false' ? opt : String.fromCharCode(65 + oi);
+              const uCode = code.toUpperCase();
+              const isStu = stuSet.has(uCode), isAns = ansSet.has(uCode);
+              let cls = 'border-line-light dark:border-line-dark bg-bg-light/60 dark:bg-bg-dark/40 text-zinc-600 dark:text-zinc-300';
+              let tag = '';
+              if (isStu && isAns) { cls = 'border-emerald-600/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-medium'; tag = '<span class="ml-auto text-[10px]">考生选对 ✓</span>'; }
+              else if (isStu && !isAns) { cls = 'border-seal/50 bg-seal/10 text-seal font-medium'; tag = '<span class="ml-auto text-[10px]">考生误选 ✕</span>'; }
+              else if (!isStu && isAns) { cls = 'border-emerald-600/40 border-dashed bg-emerald-500/5 text-emerald-700 dark:text-emerald-400'; tag = '<span class="ml-auto text-[10px]">正确答案</span>'; }
+              return `<div class="px-2.5 py-1.5 rounded border text-xs flex items-center gap-1.5 ${cls}">${q.type==='true_false'?opt:`<span class="font-mono">${code}.</span><span>${formatMath(opt)}</span>`}${tag}</div>`;
+            }).join('')}
+          </div>
+          ${q.analysis ? `<div class="text-[11px] text-zinc-500">解析：${formatMath(q.analysis)}</div>` : ''}
+        `;
+      } else if (q.type === 'fill') {
+        const hasInline = /_{3,}/.test(q.content);
+        bodyHtml = `
+          <div class="text-[13px] leading-loose mb-2">${hasInline ? renderFillGradedStem(q, stuAns) : formatMath(q.content)}</div>
+          ${!hasInline ? `<div class="grid grid-cols-2 gap-2 mb-2"><div class="p-2 rounded bg-bg-light dark:bg-bg-dark"><span class="text-zinc-400">考生填写：</span>${escapeHtml(stuAns||'未填')}</div><div class="p-2 rounded bg-bg-light dark:bg-bg-dark"><span class="text-zinc-400">参考答案：</span>${escapeHtml(q.answer)}</div></div>` : ''}
+          ${q.analysis ? `<div class="text-[11px] text-zinc-500">解析：${formatMath(q.analysis)}</div>` : ''}
+        `;
+      } else {
+        bodyHtml = `
+          <div class="text-[13px] leading-relaxed mb-2.5">${formatMath(q.content)}</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-2">
+            <div class="p-2.5 rounded bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark"><div class="text-[10px] text-zinc-400 mb-1">考生作答</div><div class="leading-relaxed whitespace-pre-wrap">${escapeHtml(stuAns) || '<span class="text-zinc-400">未作答</span>'}</div></div>
+            <div class="p-2.5 rounded bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark"><div class="text-[10px] text-zinc-400 mb-1">参考答案与评分要点</div><div class="leading-relaxed text-zinc-700 dark:text-zinc-300">${formatMath(q.answer)}</div>${q.analysis ? `<div class="mt-1.5 pt-1.5 border-t border-line-light dark:border-line-dark text-[11px] text-zinc-500">${formatMath(q.analysis)}</div>` : ''}</div>
+          </div>
+        `;
+      }
+
+      const half = Math.round((Number(it.score) / 2) * 10) / 10;
+      const isSubj = q.type === 'short';
+      return `
+        <div class="p-4 rounded-md border border-line-light dark:border-line-dark space-y-2">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-line-light/70 dark:border-line-dark">
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-semibold text-zinc-900 dark:text-zinc-100">第 ${idx+1} 题</span>
+              <span class="px-1.5 py-px rounded bg-muted-light dark:bg-muted-dark text-[11px]">${TYPE_SHORT[q.type]}</span>
+              <span class="font-mono text-[11px] text-zinc-400">满分 ${it.score}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded font-mono text-[11px] font-medium ${badgeCls}">${effScore === null ? '待打分' : `${effScore} / ${it.score} 分`}</span>
+          </div>
+          ${bodyHtml}
+          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-line-light/70 dark:border-line-dark">
+            <span class="text-[11px] text-zinc-500">${isSubj ? '得分' : '人工改分'}</span>
+            <input id="gq-${q.id}" data-qtype="${q.type}" data-qid="${q.id}" type="number" step="0.5" min="0" max="${it.score}" value="${displayScore}" placeholder="分" class="grade-score-input w-16 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark font-mono font-semibold"/>
+            <button type="button" onclick="setGradeScore(${q.id}, 0)" class="px-2 py-1 rounded border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">0</button>
+            <button type="button" onclick="setGradeScore(${q.id}, ${half})" class="px-2 py-1 rounded border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">${half}</button>
+            <button type="button" onclick="setGradeScore(${q.id}, ${it.score})" class="px-2 py-1 rounded border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">满分</button>
+            <input id="gc-${q.id}" data-cmt-qid="${q.id}" value="${escapeHtml(cmt)}" placeholder="${isSubj ? '评语（可选）' : '改分备注（可选）'}" class="grade-cmt-input flex-1 min-w-[150px] px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/>
+          </div>
+        </div>
+      `;
+    }
+
+    function setGradeScore(qid, val) {
+      const el = document.getElementById(`gq-${qid}`);
+      if (el) el.value = val;
     }
 
     function renderGradingWorkspace(container) {
       const list = db.attempts.filter(a => gradingFilter==='pending' ? (a.status==='submitted'&&a.gradingStatus==='pending') : gradingFilter==='graded' ? a.gradingStatus==='graded' : gradingFilter==='alert' ? a.switchCount>0 : true);
       if (!list.some(a => a.id === selectedAttemptId)) selectedAttemptId = list[0]?.id || null;
-      const cur = list.find(a => a.id === selectedAttemptId), paper = cur ? db.papers.find(p => p.id === cur.paperId) : null;
-      const objItems = paper ? paper.items.filter(it => getQuestionById(it.questionId)?.type !== 'short') : [];
-      const shortItems = paper ? paper.items.filter(it => getQuestionById(it.questionId)?.type === 'short') : [];
+      const curIdx = list.findIndex(a => a.id === selectedAttemptId);
+      const cur = list[curIdx], paper = cur ? db.papers.find(p => p.id === cur.paperId) : null;
+      const items = paper ? paper.items : [];
+
+      const visibleEntries = items.map((it, idx) => ({ it, idx, q: getQuestionById(it.questionId) })).filter(({ it, idx, q }) => {
+        if (!q) return false;
+        if (gradingFocusQIdx >= 0) return idx === gradingFocusQIdx;
+        if (gradingQFilter === 'objective') return q.type !== 'short';
+        if (gradingQFilter === 'subjective') return q.type === 'short';
+        if (gradingQFilter === 'wrong') {
+          const sc = getEffectiveItemScore(cur, q, it);
+          return sc === null || sc < Number(it.score);
+        }
+        return true;
+      });
 
       container.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div class="lg:col-span-4 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
-            <div class="px-3.5 py-2.5 border-b border-line-light dark:border-line-dark text-xs text-zinc-500 flex justify-between"><span>答卷列表</span><span class="font-mono">${list.length}</span></div>
-            <div class="divide-y divide-line-light dark:divide-line-dark max-h-[600px] overflow-y-auto">
-              ${list.map(a => `<button onclick="selectedAttemptId=${a.id}; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 ${a.id===selectedAttemptId?'bg-muted-light dark:bg-muted-dark':'hover:bg-muted-light/40 dark:hover:bg-muted-dark/30'}"><div class="min-w-0"><div class="text-xs font-medium">${a.studentName} <span class="font-mono text-[11px] text-zinc-400">${a.studentNo}</span></div><div class="text-[10px] mt-0.5 flex gap-2"><span class="${a.status==='in_progress'?'text-blue-600':a.gradingStatus==='pending'?'text-amber-600':'text-emerald-600'}">${a.status==='in_progress'?'答题中':a.gradingStatus==='pending'?'待阅':'已阅'}</span>${a.switchCount>0?`<span class="text-seal font-mono">切屏×${a.switchCount}</span>`:''}</div></div><span class="font-mono font-semibold text-xs tnum">${a.status==='in_progress'?'—':calcAttemptTotal(a)}</span></button>`).join('') || `<div class="p-8 text-center text-xs text-zinc-400">无答卷</div>`}
+          <!-- Left Candidate Queue -->
+          <div class="lg:col-span-3 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
+            <div class="px-3.5 py-2.5 border-b border-line-light dark:border-line-dark text-xs text-zinc-500 flex justify-between"><span>答卷队列</span><span class="font-mono">${list.length}</span></div>
+            <div class="divide-y divide-line-light dark:divide-line-dark max-h-[640px] overflow-y-auto">
+              ${list.map(a => `<button onclick="selectedAttemptId=${a.id}; gradingFocusQIdx=-1; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 ${a.id===selectedAttemptId?'bg-muted-light dark:bg-muted-dark':'hover:bg-muted-light/40 dark:hover:bg-muted-dark/30'}"><div class="min-w-0"><div class="text-xs font-medium truncate">${a.studentName} <span class="font-mono text-[11px] text-zinc-400">${a.studentNo}</span></div><div class="text-[10px] mt-0.5 flex gap-2"><span class="${a.status==='in_progress'?'text-blue-600':a.gradingStatus==='pending'?'text-amber-600':'text-emerald-600'}">${a.status==='in_progress'?'答题中':a.gradingStatus==='pending'?'待阅':'已阅'}</span>${a.switchCount>0?`<span class="text-seal font-mono">切屏×${a.switchCount}</span>`:''}</div></div><span class="font-mono font-semibold text-xs tnum">${a.status==='in_progress'?'—':calcAttemptTotal(a)}</span></button>`).join('') || `<div class="p-8 text-center text-xs text-zinc-400">无答卷</div>`}
             </div>
           </div>
-          <div class="lg:col-span-8 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5">
+
+          <!-- Right Full-Paper Grading Sheet -->
+          <div class="lg:col-span-9 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5">
             ${cur && paper ? `
               <form onsubmit="saveGradingInline(event, ${cur.id})" class="space-y-4 text-xs">
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line-light dark:border-line-dark">
-                  <div><div class="font-semibold text-sm">${cur.studentName} <span class="font-mono text-xs font-normal text-zinc-400">${cur.studentNo}</span></div><div class="text-zinc-400 text-[11px] mt-0.5">${paper.title} · ${fmtTime(cur.submittedAt)}</div></div>
-                  <div class="flex items-center gap-4 font-mono tnum"><span>客观题 <strong>${cur.objectiveScore}</strong></span><span class="text-sm">总分 <strong>${calcAttemptTotal(cur)}</strong></span></div>
+                  <div>
+                    <div class="font-semibold text-sm flex items-center gap-2">
+                      <span>${cur.studentName}</span>
+                      <span class="font-mono text-xs font-normal text-zinc-400">${cur.studentNo}</span>
+                      ${cur.switchCount > 0 ? `<span class="text-[11px] font-mono px-1.5 py-px rounded bg-seal/10 text-seal">切屏 ${cur.switchCount} 次</span>` : ''}
+                    </div>
+                    <div class="text-zinc-400 text-[11px] mt-0.5">${paper.title} · ${fmtTime(cur.submittedAt)}</div>
+                  </div>
+                  <div class="flex items-center gap-3 font-mono tnum">
+                    <span class="text-zinc-500">客观 <strong>${cur.objectiveScore}</strong></span>
+                    <span class="text-sm font-semibold">总分 ${calcAttemptTotal(cur)} <span class="text-zinc-400 font-normal">/ ${calcPaperTotal(paper)}</span></span>
+                  </div>
                 </div>
-                <div class="p-3 rounded-md bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark">
-                  <div class="text-[11px] text-zinc-500 mb-2">客观题判分明细</div>
-                  <div class="flex flex-wrap gap-2">${objItems.map((it,idx)=>{const q=getQuestionById(it.questionId), ok=q&&isObjCorrect(q,cur.answers[String(q.id)]); return `<span class="px-2 py-0.5 rounded font-mono text-[11px] border ${ok?'border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400':'border-seal/30 bg-seal/10 text-seal'}" title="正解：${q.answer}">#${idx+1} ${ok?'✓':'✕'} (${cur.answers[String(q.id)]||'空'})</span>`;}).join('')}</div>
+
+                <!-- Interactive Question Navigator + Filter -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line-light dark:border-line-dark">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="gradingFocusQIdx=-1; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="px-2 py-1 rounded text-[11px] border ${gradingFocusQIdx===-1?'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-transparent':'border-line-light dark:border-line-dark text-zinc-500'}">全卷</button>
+                    ${items.map((it, idx) => {
+                      const q = getQuestionById(it.questionId);
+                      const sc = q ? getEffectiveItemScore(cur, q, it) : 0;
+                      const active = gradingFocusQIdx === idx;
+                      const dot = sc === null ? 'bg-amber-400' : sc >= Number(it.score) ? 'bg-emerald-500' : sc === 0 ? 'bg-seal' : 'bg-amber-500';
+                      return `<button type="button" onclick="gradingFocusQIdx=${idx}; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="px-2 py-1 rounded font-mono text-[11px] border flex items-center gap-1 ${active ? 'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-semibold' : 'border-line-light dark:border-line-dark hover:border-zinc-400'}"><i class="w-1.5 h-1.5 rounded-full ${dot}"></i>${idx+1} <span class="text-[10px] text-zinc-400 font-sans">${q?TYPE_SHORT[q.type]:''}</span></button>`;
+                    }).join('')}
+                  </div>
+                  ${gradingFocusQIdx === -1 ? `
+                    <div class="flex items-center gap-1 text-[11px]">
+                      ${[['all','全部'],['wrong','错题/待阅'],['objective','客观/填空'],['subjective','简答']].map(([k,l])=>`<button type="button" onclick="gradingQFilter='${k}'; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="px-2 py-0.5 rounded ${gradingQFilter===k?'bg-muted-light dark:bg-muted-dark font-medium text-zinc-900 dark:text-white':'text-zinc-400 hover:text-zinc-700'}">${l}</button>`).join('')}
+                    </div>
+                  ` : ''}
                 </div>
-                ${shortItems.map((it,idx)=>{const q=getQuestionById(it.questionId), curS=cur.subjectiveScores[String(q.id)]??'', curC=cur.subjectiveComments[String(q.id)]??''; return `<div class="p-3.5 rounded-md border border-line-light dark:border-line-dark space-y-2.5"><div class="flex justify-between gap-2 font-medium"><span>简答 ${idx+1}：${formatMath(q.content)}</span><span class="shrink-0 font-mono text-zinc-400">满分 ${it.score}</span></div><div class="grid grid-cols-1 md:grid-cols-2 gap-2.5"><div class="p-2.5 rounded bg-bg-light dark:bg-bg-dark"><div class="text-[10px] text-zinc-400 mb-1">考生作答</div><div class="leading-relaxed">${cur.answers[String(q.id)]||'<span class="text-zinc-400">未作答</span>'}</div></div><div class="p-2.5 rounded bg-bg-light dark:bg-bg-dark"><div class="text-[10px] text-zinc-400 mb-1">参考答案</div><div class="leading-relaxed text-zinc-600 dark:text-zinc-300">${q.answer}</div></div></div><div class="flex flex-wrap items-center gap-2 pt-1"><input id="gs-${q.id}" name="score_${q.id}" type="number" min="0" max="${it.score}" value="${curS}" required placeholder="得分" class="w-16 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark font-mono font-semibold"/><button type="button" onclick="document.getElementById('gs-${q.id}').value=0" class="px-2 py-1 rounded border border-line-light dark:border-line-dark">0</button><button type="button" onclick="document.getElementById('gs-${q.id}').value=${Math.round(it.score/2)}" class="px-2 py-1 rounded border border-line-light dark:border-line-dark">半分</button><button type="button" onclick="document.getElementById('gs-${q.id}').value=${it.score}" class="px-2 py-1 rounded border border-line-light dark:border-line-dark">满分</button><input name="cmt_${q.id}" value="${curC}" placeholder="评语（可选）" class="flex-1 min-w-[160px] px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div>`;}).join('') || `<div class="py-8 text-center text-zinc-400">本卷无简答题</div>`}
-                <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存并下一份</button></div>
+
+                <!-- Question Cards -->
+                <div class="space-y-3">
+                  ${visibleEntries.map(({ it, idx }) => renderSingleQuestionGradeCard(cur, it, idx)).join('') || `<div class="py-10 text-center text-zinc-400">当前筛选下无题目</div>`}
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-line-light dark:border-line-dark">
+                  <div class="flex gap-1.5">
+                    ${curIdx > 0 ? `<button type="button" onclick="selectedAttemptId=${list[curIdx-1].id}; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">← 上一份</button>` : ''}
+                    ${curIdx >= 0 && curIdx < list.length - 1 ? `<button type="button" onclick="selectedAttemptId=${list[curIdx+1].id}; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">下一份 →</button>` : ''}
+                  </div>
+                  <button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存批阅并下一份</button>
+                </div>
               </form>
             ` : `<div class="py-16 text-center text-xs text-zinc-400">选择左侧答卷开始阅卷</div>`}
           </div>
@@ -1069,17 +1251,152 @@ D. Hash
 
     async function saveGradingInline(e, id) {
       e.preventDefault();
-      const fd = new FormData(e.target), scores = {}, comments = {};
-      for (const [k, v] of fd.entries()) {
-        if (k.startsWith('score_')) scores[k.replace('score_','')] = Number(v || 0);
-        if (k.startsWith('cmt_')) comments[k.replace('cmt_','')] = String(v || '');
-      }
-      const updated = await api(`/api/attempts/${id}/grade`, { method: 'PUT', body: JSON.stringify({ subjectiveScores: scores, subjectiveComments: comments }) });
+      const cur = db.attempts.find(x => x.id === id);
+      const paper = db.papers.find(p => p.id === cur.paperId);
+      const overrideScores = { ...(cur.overrideScores || {}) };
+      const subjectiveScores = { ...(cur.subjectiveScores || {}) };
+      const subjectiveComments = { ...(cur.subjectiveComments || {}) };
+
+      document.querySelectorAll('.grade-score-input').forEach(inp => {
+        if (inp.value === '') return;
+        const qid = inp.dataset.qid, qtype = inp.dataset.qtype, val = Number(inp.value);
+        if (qtype === 'short') subjectiveScores[qid] = val;
+        else overrideScores[qid] = val;
+      });
+      document.querySelectorAll('.grade-cmt-input').forEach(inp => {
+        const qid = inp.dataset.cmtQid;
+        if (inp.value.trim()) subjectiveComments[qid] = inp.value.trim();
+        else delete subjectiveComments[qid];
+      });
+
+      // Recompute objectiveScore cleanly from all non-short items (auto or overridden)
+      let objTotal = 0;
+      let allSubjGraded = true;
+      paper.items.forEach(it => {
+        const q = getQuestionById(it.questionId); if (!q) return;
+        const k = String(q.id);
+        if (q.type === 'short') {
+          if (subjectiveScores[k] === undefined) allSubjGraded = false;
+        } else {
+          objTotal += overrideScores[k] !== undefined ? Number(overrideScores[k]) : autoScoreQuestion(q, it, cur.answers[k]);
+        }
+      });
+
+      const updated = await api(`/api/attempts/${id}/grade`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          objectiveScore: Math.round(objTotal * 10) / 10,
+          overrideScores,
+          subjectiveScores,
+          subjectiveComments,
+          gradingStatus: allSubjGraded ? 'graded' : 'pending'
+        })
+      });
       const i = db.attempts.findIndex(x => x.id === id); if (i >= 0) db.attempts[i] = updated;
       const next = db.attempts.find(x => x.status === 'submitted' && x.gradingStatus === 'pending');
       if (next) selectedAttemptId = next.id;
-      syncBadges(); renderGradingWorkspace(document.getElementById('grading-sub-content'));
+      syncBadges();
+      renderGradingWorkspace(document.getElementById('grading-sub-content'));
       toast(`已保存，总分 ${calcAttemptTotal(updated)} 分`);
+    }
+
+    // --- Per-Question Pipeline Grading (按题流水批阅) ---
+    function renderGradingByQuestion(container) {
+      if (!byQuestionPaperId || !db.papers.some(p => p.id === byQuestionPaperId)) byQuestionPaperId = db.papers[0]?.id || null;
+      const paper = db.papers.find(p => p.id === byQuestionPaperId);
+      if (!paper || !paper.items.length) { container.innerHTML = `<div class="p-10 text-center text-xs text-zinc-400">暂无试卷</div>`; return; }
+      if (!byQuestionId || !paper.items.some(it => it.questionId === byQuestionId)) {
+        const firstShort = paper.items.find(it => getQuestionById(it.questionId)?.type === 'short');
+        byQuestionId = firstShort ? firstShort.questionId : paper.items[0].questionId;
+      }
+      const item = paper.items.find(it => it.questionId === byQuestionId);
+      const q = getQuestionById(byQuestionId);
+      const qIdx = paper.items.findIndex(it => it.questionId === byQuestionId);
+      const attempts = db.attempts.filter(a => a.paperId === paper.id && a.status === 'submitted');
+      const half = Math.round((Number(item.score) / 2) * 10) / 10;
+
+      container.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <!-- Question Selector Strip -->
+          <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="byQuestionPaperId=Number(this.value); byQuestionId=null; renderGradingByQuestion(document.getElementById('grading-sub-content'))" class="rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5 font-medium">
+                ${db.papers.map(p=>`<option value="${p.id}" ${p.id===paper.id?'selected':''}>${p.title}</option>`).join('')}
+              </select>
+              <div class="flex flex-wrap gap-1.5">
+                ${paper.items.map((it, idx) => {
+                  const tq = getQuestionById(it.questionId);
+                  return `<button onclick="byQuestionId=${it.questionId}; renderGradingByQuestion(document.getElementById('grading-sub-content'))" class="px-2.5 py-1 rounded border font-mono ${it.questionId===byQuestionId ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-transparent' : 'border-line-light dark:border-line-dark hover:border-zinc-400'}">第${idx+1}题 <span class="font-sans text-[10px] opacity-80">${tq?TYPE_SHORT[tq.type]:''}</span></button>`;
+                }).join('')}
+              </div>
+            </div>
+            <!-- Fixed Question Stem & Reference Answer -->
+            <div class="p-3 rounded bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark space-y-1.5">
+              <div class="flex justify-between gap-2 font-medium text-[13px]"><span>第 ${qIdx+1} 题（${TYPE_LABELS[q.type]}）：${formatMath(q.content)}</span><span class="shrink-0 font-mono text-xs text-zinc-500">满分 ${item.score}</span></div>
+              <div class="text-zinc-600 dark:text-zinc-300"><strong>参考答案：</strong>${formatMath(q.answer)}${q.analysis ? ` <span class="text-zinc-400 ml-2">解析：${formatMath(q.analysis)}</span>` : ''}</div>
+            </div>
+          </div>
+
+          <!-- All Students' Answers for This Question -->
+          <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
+            ${attempts.map(a => {
+              const eff = getEffectiveItemScore(a, q, item);
+              const ans = a.answers[String(q.id)] || '';
+              const cmt = (a.subjectiveComments && a.subjectiveComments[String(q.id)]) || '';
+              return `
+                <div class="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div class="flex-1 min-w-0 space-y-1.5">
+                    <div class="flex items-center gap-2">
+                      <span class="font-semibold">${a.studentName}</span>
+                      <span class="font-mono text-[11px] text-zinc-400">${a.studentNo}</span>
+                      ${a.switchCount > 0 ? `<span class="text-[10px] text-seal font-mono">切屏×${a.switchCount}</span>` : ''}
+                    </div>
+                    <div class="text-[13px] leading-relaxed text-zinc-800 dark:text-zinc-200">${q.type === 'fill' && /_{3,}/.test(q.content) ? renderFillGradedStem(q, ans) : (escapeHtml(ans) || '<span class="text-zinc-400">未作答</span>')}</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <input id="bq-s-${a.id}" type="number" step="0.5" min="0" max="${item.score}" value="${eff === null ? '' : eff}" placeholder="分" class="w-16 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark font-mono font-semibold" />
+                    <button onclick="document.getElementById('bq-s-${a.id}').value=0" class="px-2 py-1 rounded border border-line-light dark:border-line-dark">0</button>
+                    <button onclick="document.getElementById('bq-s-${a.id}').value=${half}" class="px-2 py-1 rounded border border-line-light dark:border-line-dark">${half}</button>
+                    <button onclick="document.getElementById('bq-s-${a.id}').value=${item.score}" class="px-2 py-1 rounded border border-line-light dark:border-line-dark">满分</button>
+                    <input id="bq-c-${a.id}" value="${escapeHtml(cmt)}" placeholder="评语" class="w-32 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark" />
+                    <button onclick="saveSingleQuestionGrade(${a.id}, ${paper.id}, ${q.id}, '${q.type}')" class="px-3 py-1 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存</button>
+                  </div>
+                </div>
+              `;
+            }).join('') || `<div class="p-10 text-center text-zinc-400">暂无已提交答卷</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveSingleQuestionGrade(attemptId, paperId, qid, qtype) {
+      const valStr = document.getElementById(`bq-s-${attemptId}`).value;
+      if (valStr === '') return toast('请输入分数', true);
+      const val = Number(valStr), cmt = document.getElementById(`bq-c-${attemptId}`).value.trim();
+      const cur = db.attempts.find(x => x.id === attemptId);
+      const paper = db.papers.find(p => p.id === paperId);
+      const overrideScores = { ...(cur.overrideScores || {}) };
+      const subjectiveScores = { ...(cur.subjectiveScores || {}) };
+      const subjectiveComments = { ...(cur.subjectiveComments || {}) };
+      const k = String(qid);
+      if (qtype === 'short') subjectiveScores[k] = val; else overrideScores[k] = val;
+      if (cmt) subjectiveComments[k] = cmt; else delete subjectiveComments[k];
+
+      let objTotal = 0, allSubjGraded = true;
+      paper.items.forEach(it => {
+        const tq = getQuestionById(it.questionId); if (!tq) return;
+        const tk = String(tq.id);
+        if (tq.type === 'short') { if (subjectiveScores[tk] === undefined) allSubjGraded = false; }
+        else objTotal += overrideScores[tk] !== undefined ? Number(overrideScores[tk]) : autoScoreQuestion(tq, it, cur.answers[tk]);
+      });
+
+      const updated = await api(`/api/attempts/${attemptId}/grade`, {
+        method: 'PUT',
+        body: JSON.stringify({ objectiveScore: Math.round(objTotal*10)/10, overrideScores, subjectiveScores, subjectiveComments, gradingStatus: allSubjGraded ? 'graded' : 'pending' })
+      });
+      const i = db.attempts.findIndex(x => x.id === attemptId); if (i >= 0) db.attempts[i] = updated;
+      syncBadges();
+      toast(`已保存 ${cur.studentName} 本题 ${val} 分（总分 ${calcAttemptTotal(updated)}）`);
     }
 
     function renderGradingAnalytics(container) {

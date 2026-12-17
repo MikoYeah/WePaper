@@ -53,7 +53,7 @@ type Store interface {
 	UpdateAttemptAnswers(ctx context.Context, token string, answers map[string]string) error
 	AppendProctorEvent(ctx context.Context, token string, ev model.ProctorEvent) (int, error)
 	SubmitAttempt(ctx context.Context, a *model.Attempt) error
-	SaveGrading(ctx context.Context, id int64, scores map[string]float64, comments map[string]string, gradingStatus string) error
+	SaveGrading(ctx context.Context, id int64, objectiveScore *float64, overrideScores map[string]float64, scores map[string]float64, comments map[string]string, gradingStatus string) error
 
 	// Utility
 	ResetToSeed(ctx context.Context) error

@@ -419,12 +419,18 @@ func (s *Server) handleGradeAttempt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
+		ObjectiveScore     *float64           `json:"objectiveScore"`
+		OverrideScores     map[string]float64 `json:"overrideScores"`
 		SubjectiveScores   map[string]float64 `json:"subjectiveScores"`
 		SubjectiveComments map[string]string  `json:"subjectiveComments"`
+		GradingStatus      string             `json:"gradingStatus"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "参数错误")
 		return
+	}
+	if body.OverrideScores == nil {
+		body.OverrideScores = map[string]float64{}
 	}
 	if body.SubjectiveScores == nil {
 		body.SubjectiveScores = map[string]float64{}
@@ -432,7 +438,11 @@ func (s *Server) handleGradeAttempt(w http.ResponseWriter, r *http.Request) {
 	if body.SubjectiveComments == nil {
 		body.SubjectiveComments = map[string]string{}
 	}
-	if err := s.store.SaveGrading(r.Context(), id, body.SubjectiveScores, body.SubjectiveComments, "graded"); err != nil {
+	status := body.GradingStatus
+	if status != "pending" && status != "graded" {
+		status = "graded"
+	}
+	if err := s.store.SaveGrading(r.Context(), id, body.ObjectiveScore, body.OverrideScores, body.SubjectiveScores, body.SubjectiveComments, status); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

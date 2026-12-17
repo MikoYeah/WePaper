@@ -266,6 +266,23 @@ func (s *Server) handleExamSubmit(w http.ResponseWriter, r *http.Request) {
 			if sameCommaSet(u, a) {
 				objScore += it.Score
 			}
+		} else if q.Type == "fill" {
+			// Support multi-blank partial credit split by '；' or ';'
+			uParts := splitBlanks(u)
+			aParts := splitBlanks(a)
+			if len(aParts) > 1 {
+				matched := 0
+				for i, exp := range aParts {
+					if i < len(uParts) && uParts[i] == exp {
+						matched++
+					}
+				}
+				if matched > 0 {
+					objScore += float64(int((it.Score*float64(matched)/float64(len(aParts)))*10+0.5)) / 10
+				}
+			} else if u == a {
+				objScore += it.Score
+			}
 		} else if u == a {
 			objScore += it.Score
 		}
@@ -291,6 +308,16 @@ func (s *Server) handleExamSubmit(w http.ResponseWriter, r *http.Request) {
 		"objectiveScore": attempt.ObjectiveScore,
 		"gradingStatus":  attempt.GradingStatus,
 	})
+}
+
+func splitBlanks(s string) []string {
+	s = strings.ReplaceAll(s, "；", ";")
+	parts := strings.Split(s, ";")
+	out := make([]string, len(parts))
+	for i, p := range parts {
+		out[i] = strings.TrimSpace(p)
+	}
+	return out
 }
 
 func sameCommaSet(a, b string) bool {

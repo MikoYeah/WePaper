@@ -103,6 +103,7 @@ type Attempt struct {
 	SubmittedAt        *time.Time         `json:"submittedAt,omitempty"`
 	Answers            map[string]string  `json:"answers"`
 	ObjectiveScore     float64            `json:"objectiveScore"`
+	OverrideScores     map[string]float64 `json:"overrideScores"`
 	SubjectiveScores   map[string]float64 `json:"subjectiveScores"`
 	SubjectiveComments map[string]string  `json:"subjectiveComments"`
 	SwitchCount        int                `json:"switchCount"`
