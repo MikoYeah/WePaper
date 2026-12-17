@@ -248,6 +248,8 @@
     let questionBasket = new Set();
     let editingQuestion = null; // Full-page Question Authoring Studio state
     let editingPaper = null;
+    let importingPaper = null;  // Full-page Paper Import Studio state
+    let importSourceMode = 'file'; // file | text
     let settingsTab = 'org'; // org | print | exam | backup | api
     let builderFilter = { kw: '', type: 'all' };
     let dragSrcIdx = null;
@@ -414,6 +416,7 @@
     const CMD_ITEMS = [
       { label: '工作台', hint: '页面', action: () => navigate('dashboard') },
       { label: '新建试卷', hint: '操作', action: () => { navigate('papers'); openPaperStudio(null); } },
+      { label: '导入真实试卷 (.docx / .txt / .json)', hint: '操作', action: () => { navigate('papers'); openPaperImportStudio(); } },
       { label: '新增试题', hint: '操作', action: () => { navigate('questions'); openQuestionModal(); } },
       { label: '批量导题', hint: '操作', action: () => { navigate('questions'); openBulkImportModal(); } },
       { label: '排版与印刷', hint: '页面', action: () => navigate('print') },
@@ -441,7 +444,7 @@
     const VIEW_TITLES = { dashboard: '工作台', questions: '题库', papers: '试卷与组卷', print: '排版与印刷', sessions: '考试场次', grading: '阅卷与成绩', settings: '设置' };
     function navigate(view) {
       currentView = view;
-      if (view !== 'papers') editingPaper = null;
+      if (view !== 'papers') { editingPaper = null; importingPaper = null; }
       if (view !== 'questions') editingQuestion = null;
       toggleSidebar(false);
       document.getElementById('page-title').textContent = VIEW_TITLES[view] || 'WePaper';
@@ -484,7 +487,7 @@
               <div class="px-4 py-3 border-b border-line-light dark:border-line-dark flex items-center justify-between">
                 <span class="font-semibold text-[13px]">最近试卷</span>
                 <div class="flex items-center gap-2">
-                  <button onclick="navigate('questions'); openBulkImportModal()" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark text-xs hover:bg-muted-light dark:hover:bg-muted-dark">批量导题</button>
+                  <button onclick="navigate('papers'); openPaperImportStudio()" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark text-xs hover:bg-muted-light dark:hover:bg-muted-dark">导入试卷</button>
                   <button onclick="navigate('papers'); openPaperStudio(null)" class="px-2.5 py-1 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium">新建试卷</button>
                 </div>
               </div>
@@ -910,14 +913,18 @@ D. Hash
       syncBadges(); closeModal(); renderQuestionsView(document.getElementById('content-area')); toast(`已导入 ${created.length} 题`);
     }
 
-    // --- Module 3: Papers & Builder ---
+    // --- Module 3: Papers, Import Studio & Builder ---
     function renderPapersView(area) {
+      if (importingPaper) { renderPaperImportStudio(area); return; }
       if (editingPaper) { renderPaperBuilderStudio(area); return; }
       area.innerHTML = `
         <div class="space-y-4">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs text-zinc-500">共 ${db.papers.length} 套试卷</span>
-            <button onclick="openPaperStudio(null)" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium">新建试卷</button>
+            <div class="flex items-center gap-2">
+              <button onclick="openPaperImportStudio()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs hover:bg-muted-light dark:hover:bg-muted-dark">导入试卷 (.docx / .txt / .json)</button>
+              <button onclick="openPaperStudio(null)" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium">+ 新建试卷</button>
+            </div>
           </div>
           <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
             <table class="w-full text-left text-xs">
@@ -967,6 +974,190 @@ D. Hash
       if (printPaperId === id) printPaperId = db.papers[0].id;
       syncBadges(); renderPapersView(document.getElementById('content-area')); toast('已删除试卷');
     }
+    function openPaperImportStudio() {
+      editingPaper = null;
+      importingPaper = { parsed: null, subject: '数学', rawText: '' };
+      importSourceMode = 'file';
+      renderPapersView(document.getElementById('content-area'));
+    }
+
+    function renderPaperImportStudio(area) {
+      const p = importingPaper.parsed;
+      const totalScore = p ? p.items.reduce((s, it) => s + Number(it.score || 0), 0) : 0;
+
+      area.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line-light dark:border-line-dark">
+            <div class="flex items-center gap-2.5">
+              <button onclick="importingPaper=null; renderPapersView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">← 返回试卷库</button>
+              <span class="font-semibold">导入真实试卷（支持 Word .docx / 纯文本 .txt / Markdown / JSON）</span>
+            </div>
+            ${p ? `
+              <div class="flex items-center gap-2">
+                <button onclick="importingPaper.parsed=null; renderPaperImportStudio(document.getElementById('content-area'))" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark">重新选择文件</button>
+                <button onclick="commitImportedPaper(false)" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">确认导入</button>
+                <button onclick="commitImportedPaper(true)" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">导入并直接排版 →</button>
+              </div>
+            ` : ''}
+          </div>
+
+          ${!p ? `
+            <div class="max-w-3xl space-y-4">
+              <div class="inline-flex p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
+                <button onclick="importSourceMode='file'; renderPaperImportStudio(document.getElementById('content-area'))" class="px-3 py-1 rounded ${importSourceMode==='file'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">上传文件 (.docx / .txt / .json)</button>
+                <button onclick="importSourceMode='text'; renderPaperImportStudio(document.getElementById('content-area'))" class="px-3 py-1 rounded ${importSourceMode==='text'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">粘贴整卷文本</button>
+              </div>
+
+              ${importSourceMode === 'file' ? `
+                <div ondragover="event.preventDefault(); this.classList.add('border-zinc-900')" ondragleave="this.classList.remove('border-zinc-900')" ondrop="handlePaperFileDrop(event)" class="bg-panel-light dark:bg-panel-dark border-2 border-dashed border-line-light dark:border-line-dark rounded-lg p-12 text-center space-y-3">
+                  <div class="w-10 h-10 mx-auto rounded-lg bg-muted-light dark:bg-muted-dark flex items-center justify-center text-zinc-500">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </div>
+                  <div class="font-medium text-sm">拖拽 Word (.docx)、.txt、.md 或 WePaper .json 试卷到此处</div>
+                  <div class="text-zinc-400">自动识别大题分区（一、选择题 / 二、填空题 / 三、解答题）、题号、分值、选项、答案与解析</div>
+                  <div class="pt-2">
+                    <label class="inline-block px-4 py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium cursor-pointer">
+                      选择本地试卷文件
+                      <input type="file" accept=".docx,.txt,.md,.json" onchange="uploadPaperFile(this.files[0])" class="hidden" />
+                    </label>
+                  </div>
+                </div>
+              ` : `
+                <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-zinc-500">粘贴完整试卷文本（支持同行的 A. B. C. D. 选项与自动分值识别）</span>
+                    <button onclick="fillSampleImportText()" class="text-zinc-600 dark:text-zinc-300 underline">填入示范试卷</button>
+                  </div>
+                  <textarea id="imp-raw-text" rows="13" oninput="importingPaper.rawText=this.value" placeholder="第一行写试卷标题，后面按 一、选择题 / 1. 题干 / A. 选项 / 答案：A 格式粘贴..." class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-3 leading-relaxed focus:outline-none">${escapeHtml(importingPaper.rawText)}</textarea>
+                  <div class="flex justify-end">
+                    <button onclick="parsePastedPaper()" class="px-4 py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">智能解析预览 →</button>
+                  </div>
+                </div>
+              `}
+            </div>
+          ` : `
+            <!-- Step 2: Structured Preview & Editable Confirmation -->
+            <div class="space-y-4">
+              <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div class="md:col-span-4"><label class="block mb-1 text-zinc-500">试卷标题</label><input value="${escapeHtml(p.title)}" oninput="importingPaper.parsed.title=this.value" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark font-medium" /></div>
+                <div class="md:col-span-3"><label class="block mb-1 text-zinc-500">副标题 / 场次说明</label><input value="${escapeHtml(p.subtitle||'')}" oninput="importingPaper.parsed.subtitle=this.value" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark" /></div>
+                <div class="md:col-span-2"><label class="block mb-1 text-zinc-500">归属学科</label><select onchange="importingPaper.subject=this.value" class="w-full px-2 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">${SUBJECT_TAGS.concat(['综合']).map(s=>`<option value="${s}" ${importingPaper.subject===s?'selected':''}>${s}</option>`).join('')}</select></div>
+                <div class="md:col-span-2"><label class="block mb-1 text-zinc-500">纸张规格</label><select onchange="importingPaper.parsed.pageSize=this.value" class="w-full px-2 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">${Object.entries(PAPER_FORMATS).map(([k,f])=>`<option value="${k}" ${(p.pageSize||'8K')===k?'selected':''}>${f.short}</option>`).join('')}</select></div>
+                <div class="md:col-span-1"><label class="block mb-1 text-zinc-500">时长(m)</label><input type="number" value="${p.duration||120}" oninput="importingPaper.parsed.duration=Number(this.value||120)" class="w-full font-mono px-2 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark" /></div>
+              </div>
+
+              <div class="flex items-center justify-between text-zinc-500 px-1">
+                <span>共解析出 <strong class="font-mono text-zinc-900 dark:text-white">${p.items.length}</strong> 道试题，合计 <strong class="font-mono text-zinc-900 dark:text-white">${totalScore}</strong> 分（导入时将同步沉淀至题库）</span>
+              </div>
+
+              <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
+                ${p.items.map((it, idx) => `
+                  <div class="p-3.5 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono font-semibold text-zinc-400">#${idx+1}</span>
+                        <input value="${escapeHtml(it.section)}" onchange="importingPaper.parsed.items[${idx}].section=this.value" class="px-2 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark text-[11px] w-36" />
+                        <select onchange="importingPaper.parsed.items[${idx}].type=this.value" class="px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark text-[11px]">${Object.entries(TYPE_SHORT).map(([k,v])=>`<option value="${k}" ${it.type===k?'selected':''}>${v}</option>`).join('')}</select>
+                        <label class="text-[11px] text-zinc-500">分值 <input type="number" step="0.5" value="${it.score}" onchange="importingPaper.parsed.items[${idx}].score=Number(this.value||0); renderPaperImportStudio(document.getElementById('content-area'))" class="w-12 text-center font-mono rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark py-0.5 text-zinc-900 dark:text-white" /></label>
+                      </div>
+                      <button onclick="importingPaper.parsed.items.splice(${idx},1); renderPaperImportStudio(document.getElementById('content-area'))" class="text-zinc-400 hover:text-seal">移除</button>
+                    </div>
+                    <div class="text-[13px] leading-relaxed">${formatMath(it.content)}</div>
+                    ${it.options?.length ? `<div class="grid grid-cols-2 gap-x-6 gap-y-0.5 text-zinc-500">${it.options.map((o,oi)=>`<div><span class="font-mono mr-1">${String.fromCharCode(65+oi)}.</span>${formatMath(o)}</div>`).join('')}</div>` : ''}
+                    <div class="flex flex-wrap items-center gap-3 text-[11px]">
+                      <label class="flex items-center gap-1.5 text-zinc-500">答案 <input value="${escapeHtml(it.answer||'')}" oninput="importingPaper.parsed.items[${idx}].answer=this.value" class="px-2 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark font-mono text-zinc-900 dark:text-white w-44" /></label>
+                      ${it.analysis ? `<span class="text-zinc-400 truncate max-w-md">解析：${escapeHtml(it.analysis)}</span>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function handlePaperFileDrop(e) {
+      e.preventDefault();
+      const f = e.dataTransfer?.files?.[0];
+      if (f) uploadPaperFile(f);
+    }
+
+    async function uploadPaperFile(file) {
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch('/api/papers/import/preview', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '解析失败');
+        if (!data.items || !data.items.length) throw new Error('未识别到有效试题，请检查文档格式');
+        importingPaper.parsed = data;
+        renderPaperImportStudio(document.getElementById('content-area'));
+        toast(`成功识别 ${data.items.length} 道试题`);
+      } catch (err) { toast(err.message, true); }
+    }
+
+    function fillSampleImportText() {
+      importingPaper.rawText = `2026年郑州市高三第一次质量预测（理科数学）
+2026年1月 · 闭卷考试 · 120分钟
+
+一、选择题
+1. （5分）已知集合 $A=\\{x|x^2-4 \\le 0\\}$，$B=\\{x|x>0\\}$，则 $A \\cap B =$（ ）。
+A. $(0,2]$  B. $[0,2]$  C. $[-2,2]$  D. $(0,+\\infty)$
+答案：A
+解析：由 $x^2 \\le 4$ 得 $-2 \\le x \\le 2$，与 $x>0$ 取交集得 $(0,2]$。
+
+2. （5分）若复数 $z$ 满足 $(1+i)z = 2$，则 $|z| =$（ ）。
+A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
+答案：B
+解析：$z = \\frac{2}{1+i} = 1-i$，故 $|z| = \\sqrt{2}$。
+
+二、填空题
+3. （5分）已知等比数列 $\\{a_n\\}$ 满足 $a_1=1$，$a_3=4$，且公比 $q>0$，则 $q =$ ____，$S_4 =$ ____。
+答案：2；15
+解析：由 $q^2=4$ 且 $q>0$ 得 $q=2$，$S_4 = 1+2+4+8 = 15$。
+
+三、解答题
+4. （12分）在 $\\triangle ABC$ 中，角 $A,B,C$ 所对的边分别为 $a,b,c$，已知 $a\\cos C + c\\cos A = 2b\\cos B$。求角 $B$ 的大小。
+答案：由正弦定理得 $\\sin(A+C)=2\\sin B\\cos B$，即 $\\cos B = \\frac{1}{2}$，故 $B = \\frac{\\pi}{3}$。
+解析：正弦定理边化角即可求解。`;
+      renderPaperImportStudio(document.getElementById('content-area'));
+    }
+
+    async function parsePastedPaper() {
+      const txt = (document.getElementById('imp-raw-text')?.value || importingPaper.rawText || '').trim();
+      if (!txt) return toast('请先粘贴试卷文本', true);
+      try {
+        const data = await api('/api/papers/import/preview', { method: 'POST', body: JSON.stringify({ text: txt }) });
+        if (!data.items || !data.items.length) return toast('未识别到有效试题，请确认每题以「1. 」或「1、」开头', true);
+        importingPaper.parsed = data;
+        renderPaperImportStudio(document.getElementById('content-area'));
+        toast(`成功识别 ${data.items.length} 道试题`);
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function commitImportedPaper(goPrint) {
+      const p = importingPaper.parsed;
+      if (!p || !p.items.length) return toast('没有可导入的试题', true);
+      try {
+        const res = await api('/api/papers/import/commit', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: p.title, subtitle: p.subtitle, duration: p.duration,
+            pageSize: p.pageSize || '8K', subject: importingPaper.subject, items: p.items
+          })
+        });
+        db.questions = [...res.questions.reverse(), ...db.questions];
+        db.papers.unshift(res.paper);
+        importingPaper = null;
+        syncBadges();
+        toast(`已导入试卷与 ${res.questions.length} 道试题`);
+        if (goPrint) { selectPrintPaper(res.paper.id); navigate('print'); }
+        else renderPapersView(document.getElementById('content-area'));
+      } catch (err) { toast(err.message, true); }
+    }
+
     function openPaperStudio(editId) {
       const src = editId ? db.papers.find(x => x.id === editId) : null;
       editingPaper = src ? JSON.parse(JSON.stringify(src)) : { id: null, title: '未命名试卷', subtitle: db.settings.defaultHeader, status: 'draft', duration: 60, layout: { pageSize: '8K', mode: 'student', showSeal: true, showScoreTable: true, showFooter: true, showNotice: true, secretMark: '', fontSize: '13px', lineHeight: '1.75', marginMm: 18, answerStyle: 'lines' }, items: [] };

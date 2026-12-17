@@ -4,10 +4,12 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/MikoYeah/WePaper/internal/importer"
 	"github.com/MikoYeah/WePaper/internal/model"
 	"github.com/MikoYeah/WePaper/internal/store"
 	"github.com/MikoYeah/WePaper/internal/typst"
@@ -280,6 +282,138 @@ func (s *Server) handleDeletePaper(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// handleImportPaperPreview parses an uploaded .docx/.txt/.md/.json file or raw text without saving yet.
+func (s *Server) handleImportPaperPreview(w http.ResponseWriter, r *http.Request) {
+	ct := r.Header.Get("Content-Type")
+	var parsed *importer.ParsedPaper
+	var err error
+
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		if err := r.ParseMultipartForm(16 << 20); err != nil {
+			writeError(w, http.StatusBadRequest, "文件读取失败")
+			return
+		}
+		file, hdr, err := r.FormFile("file")
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "请选择要导入的试卷文件")
+			return
+		}
+		defer file.Close()
+		data, err := io.ReadAll(io.LimitReader(file, 16<<20))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "读取文件内容失败")
+			return
+		}
+		parsed, err = importer.ParseFile(hdr.Filename, data)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else {
+		var body struct {
+			Title string `json:"title"`
+			Text  string `json:"text"`
+		}
+		if err = decodeJSON(r, &body); err != nil || strings.TrimSpace(body.Text) == "" {
+			writeError(w, http.StatusBadRequest, "请粘贴试卷内容")
+			return
+		}
+		parsed = importer.ParsePlainText(body.Text, body.Title)
+	}
+
+	writeJSON(w, http.StatusOK, parsed)
+}
+
+// handleImportPaperCommit saves all parsed questions into the Question Bank and creates the Paper.
+func (s *Server) handleImportPaperCommit(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Title    string                `json:"title"`
+		Subtitle string                `json:"subtitle"`
+		Duration int                   `json:"duration"`
+		PageSize string                `json:"pageSize"`
+		Subject  string                `json:"subject"`
+		Items    []importer.ParsedItem `json:"items"`
+	}
+	if err := decodeJSON(r, &body); err != nil || strings.TrimSpace(body.Title) == "" || len(body.Items) == 0 {
+		writeError(w, http.StatusBadRequest, "试卷标题与题目列表不能为空")
+		return
+	}
+	if body.Duration <= 0 {
+		body.Duration = 120
+	}
+	if body.PageSize == "" {
+		body.PageSize = "8K"
+	}
+
+	ctx := r.Context()
+	settings, _ := s.store.GetSettings(ctx)
+	paperItems := make([]model.PaperItem, 0, len(body.Items))
+	createdQuestions := make([]model.Question, 0, len(body.Items))
+
+	for _, it := range body.Items {
+		if strings.TrimSpace(it.Content) == "" {
+			continue
+		}
+		tags := it.Tags
+		if body.Subject != "" {
+			hasSubj := false
+			for _, t := range tags {
+				if t == body.Subject {
+					hasSubj = true
+					break
+				}
+			}
+			if !hasSubj {
+				tags = append([]string{body.Subject}, tags...)
+			}
+		}
+		q := model.Question{
+			Type:       it.Type,
+			Content:    it.Content,
+			Options:    it.Options,
+			Answer:     it.Answer,
+			Analysis:   it.Analysis,
+			Difficulty: it.Difficulty,
+			Tags:       tags,
+		}
+		if q.Difficulty < 1 || q.Difficulty > 5 {
+			q.Difficulty = 2
+		}
+		if err := s.store.CreateQuestion(ctx, &q); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		createdQuestions = append(createdQuestions, q)
+		paperItems = append(paperItems, model.PaperItem{
+			QuestionID: q.ID,
+			Section:    it.Section,
+			Score:      it.Score,
+			BlankLines: it.BlankLines,
+		})
+	}
+
+	p := model.Paper{
+		Title:    strings.TrimSpace(body.Title),
+		Subtitle: strings.TrimSpace(body.Subtitle),
+		Status:   "draft",
+		Duration: body.Duration,
+		Layout: model.PaperLayout{
+			PageSize: body.PageSize, Mode: "student", ShowSeal: true, ShowScoreTable: true, ShowFooter: true, ShowNotice: true,
+			SecretMark: settings.DefaultSecret, FontSize: "13px", LineHeight: "1.75", MarginMm: 18, AnswerStyle: "lines",
+		},
+		Items: paperItems,
+	}
+	if err := s.store.CreatePaper(ctx, &p); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"paper":     p,
+		"questions": createdQuestions,
+	})
 }
 
 func (s *Server) buildTypstForPaper(r *http.Request) (string, *model.Paper, error) {

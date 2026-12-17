@@ -59,6 +59,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/papers", s.requireAdmin(s.handleListPapers))
 	mux.HandleFunc("POST /api/papers", s.requireAdmin(s.handleCreatePaper))
+	mux.HandleFunc("POST /api/papers/import/preview", s.requireAdmin(s.handleImportPaperPreview))
+	mux.HandleFunc("POST /api/papers/import/commit", s.requireAdmin(s.handleImportPaperCommit))
 	mux.HandleFunc("PUT /api/papers/{id}", s.requireAdmin(s.handleUpdatePaper))
 	mux.HandleFunc("DELETE /api/papers/{id}", s.requireAdmin(s.handleDeletePaper))
 	mux.HandleFunc("GET /api/papers/{id}/typst", s.requireAdmin(s.handleExportTypst))
