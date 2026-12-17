@@ -90,6 +90,11 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) handleBackupJSON(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Disposition", `attachment; filename="WePaper_Backup.json"`)
+	s.handleBootstrap(w, r)
+}
+
 // --- Settings ---
 
 func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {

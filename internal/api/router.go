@@ -45,6 +45,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Admin endpoints (protected)
 	mux.HandleFunc("GET /api/bootstrap", s.requireAdmin(s.handleBootstrap))
+	mux.HandleFunc("GET /api/backup.json", s.requireAdmin(s.handleBackupJSON))
 	mux.HandleFunc("POST /api/reset", s.requireAdmin(s.handleReset))
 
 	mux.HandleFunc("GET /api/settings", s.requireAdmin(s.handleGetSettings))

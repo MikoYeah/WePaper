@@ -146,11 +146,18 @@
       if (!str) return '';
       return String(str).replace(/\$([^$]+)\$/g, (_, expr) => {
         let c = expr
+          .replace(/\\text\{([^}]+)\}/g, '<span style="font-style:normal">$1</span>')
+          .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
+          .replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>')
           .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '<span class="math-frac"><span>$1</span><span>$2</span></span>')
           .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
-          .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±')
+          .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±').replace(/\\cdot/g, '·')
           .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\neq/g, '≠')
-          .replace(/\\in/g, '∈').replace(/\\log/g, 'log')
+          .replace(/\\in/g, '∈').replace(/\\cap/g, '∩').replace(/\\cup/g, '∪').replace(/\\emptyset/g, '∅')
+          .replace(/\\parallel/g, '∥').replace(/\\perp/g, '⊥').replace(/\\angle/g, '∠').replace(/\\triangle/g, '△')
+          .replace(/\\pi/g, 'π').replace(/\\theta/g, 'θ').replace(/\\varphi/g, 'φ').replace(/\\mu/g, 'μ').replace(/\\sigma/g, 'σ')
+          .replace(/\\infty/g, '∞').replace(/\\dots/g, '…').replace(/\\circ/g, '°')
+          .replace(/\\log/g, 'log').replace(/\\ln/g, 'ln').replace(/\\sin/g, 'sin').replace(/\\cos/g, 'cos')
           .replace(/\\\{/g, '{').replace(/\\\}/g, '}')
           .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-z0-9])/gi, '<sup>$1</sup>')
           .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([a-z0-9])/gi, '<sub>$1</sub>');

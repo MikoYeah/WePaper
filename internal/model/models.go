@@ -3,12 +3,18 @@ package model
 import "time"
 
 type Settings struct {
-	OrgName       string `json:"orgName"`
-	DefaultHeader string `json:"defaultHeader"`
-	DefaultFooter string `json:"defaultFooter"`
-	TypstFont     string `json:"typstFont"`
-	TypstSize     string `json:"typstSize"`
-	WebhookURL    string `json:"webhookUrl"`
+	OrgName          string `json:"orgName"`
+	DefaultHeader    string `json:"defaultHeader"`
+	DefaultFooter    string `json:"defaultFooter"`
+	DefaultPageSize  string `json:"defaultPageSize"`
+	DefaultSecret    string `json:"defaultSecret"`
+	DefaultMarginMm  int    `json:"defaultMarginMm"`
+	TypstFont        string `json:"typstFont"`
+	TypstSize        string `json:"typstSize"`
+	DefaultDuration  int    `json:"defaultDuration"`
+	SwitchAlertLimit int    `json:"switchAlertLimit"`
+	ShowScoreAfter   bool   `json:"showScoreAfter"`
+	WebhookURL       string `json:"webhookUrl"`
 }
 
 type Question struct {

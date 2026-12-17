@@ -14,11 +14,11 @@
       theme: {
         extend: {
           colors: {
-            bg: { light: '#F8F8F6', dark: '#111214' },
-            panel: { light: '#FFFFFF', dark: '#17181B' },
-            muted: { light: '#F1F0EC', dark: '#1E2025' },
-            line: { light: '#E5E4DF', dark: '#272930' },
-            seal: '#B93829'
+            bg: { light: '#F7F7F5', dark: '#0E1117' },
+            panel: { light: '#FFFFFF', dark: '#151923' },
+            muted: { light: '#EFECE6', dark: '#1E2432' },
+            line: { light: '#E4E2DC', dark: '#2A3142' },
+            seal: '#C23B2B'
           },
           fontFamily: {
             sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'],
@@ -128,37 +128,46 @@
 
   <!-- App Shell -->
   <div id="main-shell" class="hidden flex min-h-screen">
-    <aside id="sidebar" class="w-56 shrink-0 bg-[#F3F2EE] dark:bg-[#141518] border-r border-line-light dark:border-line-dark flex flex-col fixed inset-y-0 left-0 z-30 transition-transform duration-150 lg:translate-x-0 -translate-x-full">
+    <aside id="sidebar" class="w-56 shrink-0 bg-[#F3F2EE] dark:bg-[#11151E] border-r border-line-light dark:border-line-dark flex flex-col fixed inset-y-0 left-0 z-30 transition-transform duration-150 lg:translate-x-0 -translate-x-full">
       <div class="h-12 px-3.5 border-b border-line-light dark:border-line-dark flex items-center justify-between">
-        <button onclick="navigate('dashboard')" class="flex items-center gap-2 text-left">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="4" y="3" width="16" height="18" rx="1.5"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/>
-          </svg>
+        <button onclick="navigate('dashboard')" class="flex items-center gap-2 text-left group">
+          <div class="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center relative overflow-hidden">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M5 4h10l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>
+              <path d="M8 10h8M8 14h6"/>
+            </svg>
+            <span class="absolute top-0 right-0 w-1.5 h-1.5 bg-seal"></span>
+          </div>
           <span class="font-semibold tracking-tight text-sm">WePaper</span>
           <span class="text-[10px] font-mono text-zinc-400">1.0</span>
         </button>
-        <button onclick="openCommandPalette()" title="快捷指令 (⌘K)" class="px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-white/70 dark:bg-zinc-900 text-[10px] font-mono text-zinc-500">⌘K</button>
+        <button onclick="openCommandPalette()" title="快捷指令 (⌘K)" class="px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-white/80 dark:bg-[#1A202C] text-[10px] font-mono text-zinc-500 dark:text-zinc-400">⌘K</button>
       </div>
 
       <nav class="flex-1 overflow-y-auto px-2 py-2.5 space-y-0.5 font-medium" id="sidebar-nav">
-        <button data-nav="dashboard" onclick="navigate('dashboard')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2">工作台</span></button>
-        <button data-nav="questions" onclick="navigate('questions')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span>题库</span><span id="nav-q-count" class="text-[11px] font-mono text-zinc-400 tnum">0</span></button>
-        <button data-nav="papers" onclick="navigate('papers')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span>试卷与组卷</span><span id="nav-p-count" class="text-[11px] font-mono text-zinc-400 tnum">0</span></button>
-        <button data-nav="print" onclick="navigate('print')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span>排版与印刷</span></button>
+        <button data-nav="dashboard" onclick="navigate('dashboard')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>工作台</span></button>
+        <button data-nav="questions" onclick="navigate('questions')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>题库</span><span id="nav-q-count" class="text-[11px] font-mono text-zinc-400 tnum">0</span></button>
+        <button data-nav="papers" onclick="navigate('papers')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>试卷与组卷</span><span id="nav-p-count" class="text-[11px] font-mono text-zinc-400 tnum">0</span></button>
+        <button data-nav="print" onclick="navigate('print')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>排版与印刷</span></button>
 
-        <div class="pt-3 pb-1 px-2.5 text-[10px] font-medium text-zinc-400">考务</div>
-        <button data-nav="sessions" onclick="navigate('sessions')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span>考试场次</span></button>
-        <button data-nav="grading" onclick="navigate('grading')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span>阅卷与成绩</span><span id="nav-pending-badge" class="hidden text-[10px] font-mono px-1.5 py-px rounded bg-seal/12 text-seal tnum">0</span></button>
+        <div class="pt-3 pb-1 px-2.5 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">考务</div>
+        <button data-nav="sessions" onclick="navigate('sessions')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>考试场次</span></button>
+        <button data-nav="grading" onclick="navigate('grading')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>阅卷与成绩</span><span id="nav-pending-badge" class="hidden text-[10px] font-mono px-1.5 py-px rounded bg-seal/15 text-seal tnum">0</span></button>
 
-        <div class="pt-3 pb-1 px-2.5 text-[10px] font-medium text-zinc-400">偏好</div>
-        <button data-nav="settings" onclick="navigate('settings')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span>设置</span></button>
+        <div class="pt-3 pb-1 px-2.5 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">系统</div>
+        <button data-nav="settings" onclick="navigate('settings')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</span></button>
       </nav>
 
-      <div class="px-3 py-2.5 border-t border-line-light dark:border-line-dark flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+      <div class="px-3 py-2.5 border-t border-line-light dark:border-line-dark flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
         <span id="sidebar-org-name" class="truncate">教研组</span>
         <div class="flex items-center gap-1">
-          <button onclick="toggleTheme()" title="切换明暗" class="p-1 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800">◐</button>
-          <button onclick="logout()" title="退出登录" class="p-1 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800">⎋</button>
+          <button onclick="toggleTheme()" title="切换明暗主题" class="p-1.5 rounded hover:bg-zinc-200/70 dark:hover:bg-[#1E2432]">
+            <svg class="w-3.5 h-3.5 hidden dark:block text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+            <svg class="w-3.5 h-3.5 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button onclick="logout()" title="退出登录" class="p-1.5 rounded hover:bg-zinc-200/70 dark:hover:bg-[#1E2432]">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
         </div>
       </div>
     </aside>
@@ -237,7 +246,9 @@
     let cachedTypstSource = '';
     let abVariant = 'normal';
     let questionBasket = new Set();
+    let editingQuestion = null; // Full-page Question Authoring Studio state
     let editingPaper = null;
+    let settingsTab = 'org'; // org | print | exam | backup | api
     let builderFilter = { kw: '', type: 'all' };
     let dragSrcIdx = null;
     let gradingTab = 'workspace'; // workspace | byQuestion | analytics
@@ -372,11 +383,18 @@
       if (!str) return '';
       return String(str).replace(/\$([^$]+)\$/g, (_, expr) => {
         let c = expr
+          .replace(/\\text\{([^}]+)\}/g, '<span style="font-style:normal">$1</span>')
+          .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
+          .replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>')
           .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '<span class="math-frac"><span>$1</span><span>$2</span></span>')
           .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
-          .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±')
+          .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±').replace(/\\cdot/g, '·')
           .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\neq/g, '≠')
-          .replace(/\\in/g, '∈').replace(/\\log/g, 'log')
+          .replace(/\\in/g, '∈').replace(/\\cap/g, '∩').replace(/\\cup/g, '∪').replace(/\\emptyset/g, '∅')
+          .replace(/\\parallel/g, '∥').replace(/\\perp/g, '⊥').replace(/\\angle/g, '∠').replace(/\\triangle/g, '△')
+          .replace(/\\pi/g, 'π').replace(/\\theta/g, 'θ').replace(/\\varphi/g, 'φ').replace(/\\mu/g, 'μ').replace(/\\sigma/g, 'σ')
+          .replace(/\\infty/g, '∞').replace(/\\dots/g, '…').replace(/\\circ/g, '°')
+          .replace(/\\log/g, 'log').replace(/\\ln/g, 'ln').replace(/\\sin/g, 'sin').replace(/\\cos/g, 'cos')
           .replace(/\\\{/g, '{').replace(/\\\}/g, '}')
           .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-z0-9])/gi, '<sup>$1</sup>')
           .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([a-z0-9])/gi, '<sub>$1</sub>');
@@ -424,13 +442,14 @@
     function navigate(view) {
       currentView = view;
       if (view !== 'papers') editingPaper = null;
+      if (view !== 'questions') editingQuestion = null;
       toggleSidebar(false);
       document.getElementById('page-title').textContent = VIEW_TITLES[view] || 'WePaper';
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.nav === view;
         btn.className = active
-          ? 'nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md bg-zinc-200/80 dark:bg-zinc-800 text-zinc-950 dark:text-white'
-          : 'nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/45 dark:hover:bg-zinc-800/50 hover:text-zinc-900 dark:hover:text-zinc-100';
+          ? 'nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md bg-zinc-200/80 dark:bg-[#1E2534] text-zinc-950 dark:text-white'
+          : 'nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/45 dark:hover:bg-[#181D29] hover:text-zinc-900 dark:hover:text-zinc-100';
       });
       const area = document.getElementById('content-area');
       if (view === 'dashboard') renderDashboard(area);
@@ -517,9 +536,12 @@
       `;
     }
 
-    // --- Module 2: Question Bank ---
+    // --- Module 2: Question Bank & Full-Page Question Authoring Studio ---
     let qFilter = { kw: '', type: 'all', diff: 'all', tag: 'all' };
+    const SUBJECT_TAGS = ['语文', '数学', '英语', '物理', '化学', '生物', '政治', '历史', '地理'];
+
     function renderQuestionsView(area) {
+      if (editingQuestion) { renderQuestionEditorStudio(area); return; }
       const allTags = Array.from(new Set(db.questions.flatMap(q => q.tags || [])));
       const filtered = db.questions.filter(q => {
         const mKw = !qFilter.kw || q.content.toLowerCase().includes(qFilter.kw.toLowerCase()) || (q.tags||[]).some(t=>t.toLowerCase().includes(qFilter.kw.toLowerCase()));
@@ -527,32 +549,39 @@
       });
       area.innerHTML = `
         <div class="space-y-3.5 pb-14">
-          <div class="flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <input value="${qFilter.kw}" oninput="qFilter.kw=this.value; renderQuestionsView(document.getElementById('content-area'))" placeholder="搜索题干或知识点..." class="w-52 px-2.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs focus:outline-none" />
-              <select onchange="qFilter.type=this.value; renderQuestionsView(document.getElementById('content-area'))" class="px-2 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs">
-                <option value="all" ${qFilter.type==='all'?'selected':''}>全部题型 (${db.questions.length})</option>
-                ${Object.entries(TYPE_LABELS).map(([k,v])=>`<option value="${k}" ${qFilter.type===k?'selected':''}>${v}</option>`).join('')}
-              </select>
-              <select onchange="qFilter.diff=this.value; renderQuestionsView(document.getElementById('content-area'))" class="px-2 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs">
-                <option value="all" ${qFilter.diff==='all'?'selected':''}>全部难度</option>
-                ${[1,2,3,4,5].map(d=>`<option value="${d}" ${qFilter.diff===String(d)?'selected':''}>难度 ${d}</option>`).join('')}
-              </select>
-              <select onchange="qFilter.tag=this.value; renderQuestionsView(document.getElementById('content-area'))" class="px-2 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs">
-                <option value="all" ${qFilter.tag==='all'?'selected':''}>全部知识点</option>
-                ${allTags.map(t=>`<option value="${t}" ${qFilter.tag===t?'selected':''}>${t}</option>`).join('')}
-              </select>
+          <!-- Subject quick tabs -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1 text-xs">
+              <button onclick="qFilter.tag='all'; renderQuestionsView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded-md border ${qFilter.tag==='all'?'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-transparent font-medium':'border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-zinc-500'}">全部学科 (${db.questions.length})</button>
+              ${SUBJECT_TAGS.filter(s => allTags.includes(s)).map(s => {
+                const cnt = db.questions.filter(q => (q.tags||[]).includes(s)).length;
+                return `<button onclick="qFilter.tag='${s}'; renderQuestionsView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded-md border ${qFilter.tag===s?'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-transparent font-medium':'border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-zinc-500 hover:border-zinc-400'}">${s} <span class="font-mono text-[10px] opacity-65">${cnt}</span></button>`;
+              }).join('')}
             </div>
             <div class="flex items-center gap-2">
-              <button onclick="openBulkImportModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs">批量导题</button>
-              <button onclick="openQuestionModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium">新增试题</button>
+              <button onclick="openBulkImportModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs hover:bg-muted-light dark:hover:bg-muted-dark">批量导题</button>
+              <button onclick="openQuestionModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium">+ 新增试题</button>
             </div>
           </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input value="${qFilter.kw}" oninput="qFilter.kw=this.value; renderQuestionsView(document.getElementById('content-area'))" placeholder="搜索题干或知识点..." class="w-56 px-2.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs focus:outline-none" />
+            <select onchange="qFilter.type=this.value; renderQuestionsView(document.getElementById('content-area'))" class="px-2 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs">
+              <option value="all" ${qFilter.type==='all'?'selected':''}>全部题型</option>
+              ${Object.entries(TYPE_LABELS).map(([k,v])=>`<option value="${k}" ${qFilter.type===k?'selected':''}>${v}</option>`).join('')}
+            </select>
+            <select onchange="qFilter.diff=this.value; renderQuestionsView(document.getElementById('content-area'))" class="px-2 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs">
+              <option value="all" ${qFilter.diff==='all'?'selected':''}>全部难度</option>
+              ${[1,2,3,4,5].map(d=>`<option value="${d}" ${qFilter.diff===String(d)?'selected':''}>难度 ${d}</option>`).join('')}
+            </select>
+            <span class="ml-auto text-[11px] font-mono text-zinc-400">显示 ${filtered.length} 题</span>
+          </div>
+
           <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
             ${filtered.map(q => {
               const inB = questionBasket.has(q.id);
               return `
-                <div class="p-4 hover:bg-muted-light/30 dark:hover:bg-muted-dark/25 ${inB?'bg-muted-light/55 dark:bg-muted-dark/45':''}">
+                <div class="p-4 hover:bg-muted-light/30 dark:hover:bg-muted-dark/30 ${inB?'bg-muted-light/55 dark:bg-muted-dark/50':''}">
                   <div class="flex items-start justify-between gap-4">
                     <div class="flex items-start gap-3 min-w-0 flex-1">
                       <input type="checkbox" ${inB?'checked':''} onchange="toggleBasket(${q.id})" class="mt-1 accent-zinc-900 dark:accent-zinc-100 cursor-pointer" />
@@ -560,12 +589,12 @@
                         <div class="flex flex-wrap items-center gap-2 mb-1 text-[11px]">
                           <span class="font-mono text-zinc-400">#${q.id}</span>
                           <span class="px-1.5 py-px rounded bg-muted-light dark:bg-muted-dark font-medium">${TYPE_SHORT[q.type]}</span>
-                          <span class="font-mono text-zinc-400">难度 ${q.difficulty}/5</span>
-                          ${(q.tags||[]).map(t=>`<span class="text-zinc-500">#${t}</span>`).join('')}
+                          <span class="font-mono text-zinc-400">${'★'.repeat(q.difficulty)}</span>
+                          ${(q.tags||[]).map(t=>`<span class="text-zinc-500 dark:text-zinc-400">#${t}</span>`).join('')}
                         </div>
                         <div class="text-[13.5px] leading-relaxed">${formatMath(q.content)}</div>
                         ${q.options?.length ? `<div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">${q.options.map((o,i)=>`<div><span class="font-mono text-zinc-400 mr-1">${String.fromCharCode(65+i)}.</span>${formatMath(o)}</div>`).join('')}</div>` : ''}
-                        <div class="mt-2 text-xs text-zinc-500 flex flex-wrap gap-x-4"><span>答案：<strong class="font-mono text-zinc-800 dark:text-zinc-200">${formatMath(q.answer)}</strong></span>${q.analysis?`<span>解析：${formatMath(q.analysis)}</span>`:''}</div>
+                        <div class="mt-2 text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap gap-x-4"><span>答案：<strong class="font-mono text-zinc-800 dark:text-zinc-200">${formatMath(q.answer)}</strong></span>${q.analysis?`<span>解析：${formatMath(q.analysis)}</span>`:''}</div>
                       </div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0 text-xs">
@@ -593,60 +622,242 @@
     function createPaperFromBasket() {
       const items = Array.from(questionBasket).map(id => {
         const q = getQuestionById(id);
-        return q ? { questionId: q.id, section: SEC_DEFAULTS[q.type]||'试题', score: q.type==='short'?20:10, blankLines: q.type==='short'?5:0 } : null;
+        return q ? { questionId: q.id, section: SEC_DEFAULTS[q.type]||'试题', score: q.type==='short'?20:5, blankLines: q.type==='short'?5:0 } : null;
       }).filter(Boolean).sort((a,b)=>(TYPE_ORDER[getQuestionById(a.questionId)?.type]||9)-(TYPE_ORDER[getQuestionById(b.questionId)?.type]||9));
       questionBasket.clear(); syncBasketBar();
-      editingPaper = { id: null, title: '未命名试卷', subtitle: db.settings.defaultHeader, status: 'draft', duration: 60, layout: { pageSize: '8K', mode: 'student', showSeal: true, showScoreTable: true, showFooter: true, showNotice: true, secretMark: '', fontSize: '13px', lineHeight: '1.75', marginMm: 18, answerStyle: 'lines' }, items };
+      editingPaper = { id: null, title: '未命名试卷', subtitle: db.settings.defaultHeader, status: 'draft', duration: db.settings.defaultDuration||120, layout: { pageSize: db.settings.defaultPageSize||'8K', mode: 'student', showSeal: true, showScoreTable: true, showFooter: true, showNotice: true, secretMark: db.settings.defaultSecret||'', fontSize: '13px', lineHeight: '1.75', marginMm: db.settings.defaultMarginMm||18, answerStyle: 'lines' }, items };
       currentView = 'papers'; navigate('papers');
     }
 
     function openQuestionModal(editId = null) {
-      const q = editId ? getQuestionById(editId) : { type: 'single', content: '', options: [], answer: '', analysis: '', difficulty: 2, tags: [] };
-      openModal(editId ? `编辑试题 #${editId}` : '新增试题', `
-        <form onsubmit="saveQuestionForm(event, ${editId || 'null'})" class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block mb-1 text-zinc-500">题型</label><select id="mq-type" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5">${Object.entries(TYPE_LABELS).map(([k,v])=>`<option value="${k}" ${q.type===k?'selected':''}>${v}</option>`).join('')}</select></div>
-            <div><label class="block mb-1 text-zinc-500">难度 (1-5)</label><input id="mq-diff" type="number" min="1" max="5" value="${q.difficulty}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5 font-mono" /></div>
-          </div>
-          <div>
-            <label class="block mb-1 text-zinc-500">题干（支持 $...$ 公式）</label>
-            <textarea id="mq-content" rows="3" required oninput="document.getElementById('mq-preview').innerHTML=formatMath(this.value)||'预览区'" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5">${q.content}</textarea>
-            <div id="mq-preview" class="mt-1 px-2.5 py-1.5 rounded bg-muted-light dark:bg-muted-dark">${formatMath(q.content) || '预览区'}</div>
-          </div>
-          <div><label class="block mb-1 text-zinc-500">选项（用 | 分隔）</label><input id="mq-options" value="${(q.options||[]).join('|')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block mb-1 text-zinc-500">标准答案</label><input id="mq-answer" value="${q.answer}" required class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
-            <div><label class="block mb-1 text-zinc-500">知识点（逗号分隔）</label><input id="mq-tags" value="${(q.tags||[]).join(',')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
-          </div>
-          <div><label class="block mb-1 text-zinc-500">解析</label><textarea id="mq-analysis" rows="2" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5">${q.analysis||''}</textarea></div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark">取消</button>
-            <button type="submit" class="px-3.5 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存</button>
-          </div>
-        </form>
-      `);
+      const src = editId ? getQuestionById(editId) : null;
+      editingQuestion = src ? JSON.parse(JSON.stringify(src)) : {
+        id: null, type: 'single', content: '', options: ['', '', '', ''], answer: 'A', analysis: '', difficulty: 2, tags: ['数学']
+      };
+      if ((editingQuestion.type === 'single' || editingQuestion.type === 'multiple') && (!editingQuestion.options || editingQuestion.options.length < 2)) {
+        editingQuestion.options = ['', '', '', ''];
+      }
+      if (editingQuestion.type === 'true_false') editingQuestion.options = ['正确', '错误'];
+      renderQuestionsView(document.getElementById('content-area'));
     }
 
-    async function saveQuestionForm(e, editId) {
-      e.preventDefault();
-      const type = document.getElementById('mq-type').value, optsRaw = document.getElementById('mq-options').value.trim();
+    function renderQuestionEditorStudio(area) {
+      const q = editingQuestion;
+      const blanks = q.type === 'fill' ? (q.content.match(/_{3,}/g) || []) : [];
+      const blankAnsParts = q.type === 'fill' ? splitBlanks(q.answer) : [];
+      const ansSet = new Set(String(q.answer || '').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean));
+
+      area.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line-light dark:border-line-dark">
+            <div class="flex items-center gap-2.5">
+              <button onclick="editingQuestion=null; renderQuestionsView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs">← 返回题库</button>
+              <span class="font-semibold text-xs">${q.id ? `编辑试题 #${q.id}` : '录题工作台 · 新增试题'}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              ${!q.id ? `<button onclick="saveQuestionStudio(true)" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-xs hover:bg-muted-light dark:hover:bg-muted-dark">保存并继续录下一题</button>` : ''}
+              <button onclick="saveQuestionStudio(false)" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium">保存并返回</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Left Structured Authoring Pane -->
+            <div class="lg:col-span-7 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4 text-xs">
+              <!-- Question Type Selector -->
+              <div>
+                <div class="text-[11px] text-zinc-500 mb-1.5">题型</div>
+                <div class="grid grid-cols-5 gap-1.5">
+                  ${Object.entries(TYPE_LABELS).map(([k, lbl]) => `
+                    <button type="button" onclick="setEditorQType('${k}')" class="py-2 rounded-md border text-center font-medium transition-colors ${q.type===k ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-transparent' : 'border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark text-zinc-600 dark:text-zinc-300 hover:border-zinc-400'}">${lbl}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <!-- Stem + Formula Toolbar -->
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <span class="text-[11px] text-zinc-500">题干内容</span>
+                  <div class="flex flex-wrap items-center gap-1">
+                    ${q.type === 'fill' ? `<button type="button" onclick="insertAtStem(' ____ ')" class="px-2 py-0.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium text-[11px]">+ 插入空位</button>` : ''}
+                    ${[['$\\frac{a}{b}$','分式'],['$x^2$','上标'],['$a_n$','下标'],['$\\sqrt{x}$','根号'],['$\\le$','≤'],['$\\ge$','≥'],['$\\times$','×'],['$\\pi$','π']].map(([sn, lb]) => `
+                      <button type="button" onclick="insertAtStem('${sn.replace(/\\/g,'\\\\')}')" class="px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:bg-muted-light dark:hover:bg-muted-dark font-mono text-[11px]">${lb}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <textarea id="ed-stem" rows="4" oninput="editingQuestion.content=this.value; updateQuestionStudioPreview()" placeholder="输入题干内容，支持 $...$ 行内数学公式..." class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-3 text-[13px] leading-relaxed focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-300">${escapeHtml(q.content)}</textarea>
+              </div>
+
+              <!-- Dynamic Answer / Option Editor -->
+              ${(q.type === 'single' || q.type === 'multiple') ? `
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-zinc-500">选项设置（点击左侧勾选为正确答案）</span>
+                    <button type="button" onclick="editingQuestion.options.push(''); renderQuestionEditorStudio(document.getElementById('content-area'))" class="text-[11px] text-zinc-600 dark:text-zinc-300 hover:underline">+ 添加选项</button>
+                  </div>
+                  ${q.options.map((opt, idx) => {
+                    const code = String.fromCharCode(65 + idx);
+                    const isAns = ansSet.has(code);
+                    return `
+                      <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleEditorOptionAns('${code}')" class="w-7 h-7 shrink-0 rounded-md border font-mono font-semibold flex items-center justify-center ${isAns ? 'bg-emerald-600 text-white border-emerald-600' : 'border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark text-zinc-500'}">${code}</button>
+                        <input value="${escapeHtml(opt)}" oninput="editingQuestion.options[${idx}]=this.value; updateQuestionStudioPreview()" placeholder="选项 ${code} 内容..." class="flex-1 px-2.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark focus:outline-none" />
+                        ${q.options.length > 2 ? `<button type="button" onclick="editingQuestion.options.splice(${idx},1); renderQuestionEditorStudio(document.getElementById('content-area'))" class="px-1.5 text-zinc-400 hover:text-seal">✕</button>` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : q.type === 'true_false' ? `
+                <div>
+                  <div class="text-[11px] text-zinc-500 mb-1.5">标准答案</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    ${['正确','错误'].map(v => `<button type="button" onclick="editingQuestion.answer='${v}'; renderQuestionEditorStudio(document.getElementById('content-area'))" class="py-2 rounded-md border font-medium ${q.answer===v ? 'bg-emerald-600 text-white border-emerald-600' : 'border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark'}">${v}</button>`).join('')}
+                  </div>
+                </div>
+              ` : q.type === 'fill' ? `
+                <div class="space-y-2">
+                  <div class="text-[11px] text-zinc-500">各空位标准答案（题干中检测到 ${Math.max(1, blanks.length)} 个空）</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${Array.from({ length: Math.max(1, blanks.length) }).map((_, i) => `
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono text-[11px] text-zinc-400 shrink-0">空 ${i+1}</span>
+                        <input value="${escapeHtml(blankAnsParts[i] || '')}" oninput="updateEditorFillAns(${i}, this.value, ${Math.max(1, blanks.length)})" placeholder="第 ${i+1} 空答案" class="flex-1 px-2.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark font-mono" />
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : `
+                <div>
+                  <div class="text-[11px] text-zinc-500 mb-1.5">参考答案 / 评分标准</div>
+                  <textarea rows="3" oninput="editingQuestion.answer=this.value; updateQuestionStudioPreview()" placeholder="输入参考答案或分步给分要点..." class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-2.5 focus:outline-none">${escapeHtml(q.answer)}</textarea>
+                </div>
+              `}
+
+              <!-- Difficulty & Subject Tags -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-line-light dark:border-line-dark">
+                <div>
+                  <div class="text-[11px] text-zinc-500 mb-1.5">难度系数</div>
+                  <div class="flex items-center gap-1">
+                    ${[1,2,3,4,5].map(d => `<button type="button" onclick="editingQuestion.difficulty=${d}; renderQuestionEditorStudio(document.getElementById('content-area'))" class="w-8 h-7 rounded border font-mono ${q.difficulty>=d ? 'bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400' : 'border-line-light dark:border-line-dark text-zinc-400'}">★</button>`).join('')}
+                    <span class="ml-2 font-mono text-zinc-400">${q.difficulty} / 5</span>
+                  </div>
+                </div>
+                <div>
+                  <div class="text-[11px] text-zinc-500 mb-1.5">学科与知识点标签（逗号分隔）</div>
+                  <input value="${escapeHtml((q.tags||[]).join(', '))}" oninput="editingQuestion.tags=this.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean); updateQuestionStudioPreview()" placeholder="如：数学, 函数, 2017河南高考" class="w-full px-2.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark" />
+                </div>
+              </div>
+
+              <!-- Analysis -->
+              <div>
+                <div class="text-[11px] text-zinc-500 mb-1.5">试题解析（教师卷与阅卷参考）</div>
+                <textarea rows="2" oninput="editingQuestion.analysis=this.value; updateQuestionStudioPreview()" placeholder="输入详细解题思路..." class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-2.5 focus:outline-none">${escapeHtml(q.analysis || '')}</textarea>
+              </div>
+            </div>
+
+            <!-- Right Live Print Preview Pane -->
+            <div class="lg:col-span-5 lg:sticky lg:top-16 space-y-3">
+              <div class="text-[11px] font-medium text-zinc-500">试卷真实排版实时预览</div>
+              <div id="ed-live-preview" class="bg-white text-zinc-900 border border-line-light rounded-lg p-6 shadow-sm font-serif space-y-3 min-h-[280px]"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      updateQuestionStudioPreview();
+    }
+
+    function setEditorQType(t) {
+      editingQuestion.type = t;
+      if (t === 'single' || t === 'multiple') {
+        if (!editingQuestion.options || editingQuestion.options.length < 2) editingQuestion.options = ['', '', '', ''];
+        editingQuestion.answer = 'A';
+      } else if (t === 'true_false') {
+        editingQuestion.options = ['正确', '错误'];
+        editingQuestion.answer = '正确';
+      } else {
+        editingQuestion.options = [];
+        editingQuestion.answer = '';
+      }
+      renderQuestionEditorStudio(document.getElementById('content-area'));
+    }
+
+    function insertAtStem(snippet) {
+      const ta = document.getElementById('ed-stem');
+      if (!ta) return;
+      const start = ta.selectionStart || 0, end = ta.selectionEnd || 0;
+      ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+      editingQuestion.content = ta.value;
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + snippet.length;
+      if (editingQuestion.type === 'fill' && snippet.includes('____')) renderQuestionEditorStudio(document.getElementById('content-area'));
+      else updateQuestionStudioPreview();
+    }
+
+    function toggleEditorOptionAns(code) {
+      if (editingQuestion.type === 'single') editingQuestion.answer = code;
+      else {
+        const set = new Set(String(editingQuestion.answer || '').split(',').map(x=>x.trim()).filter(Boolean));
+        if (set.has(code)) set.delete(code); else set.add(code);
+        editingQuestion.answer = Array.from(set).sort().join(',');
+      }
+      renderQuestionEditorStudio(document.getElementById('content-area'));
+    }
+
+    function updateEditorFillAns(idx, val, count) {
+      const parts = splitBlanks(editingQuestion.answer);
+      while (parts.length < count) parts.push('');
+      parts[idx] = val.trim();
+      editingQuestion.answer = count > 1 ? parts.join('；') : parts[0];
+      updateQuestionStudioPreview();
+    }
+
+    function updateQuestionStudioPreview() {
+      const el = document.getElementById('ed-live-preview');
+      if (!el || !editingQuestion) return;
+      const q = editingQuestion;
+      const optsHtml = (q.options || []).length ? (q.type === 'true_false'
+        ? `<div class="pl-4 text-xs flex gap-6 text-zinc-700">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>`
+        : `<div class="pl-4 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-zinc-800">${q.options.map((o,i)=>`<div><strong>${String.fromCharCode(65+i)}.</strong> ${formatMath(o || '<span class="text-zinc-300">未填写</span>')}</div>`).join('')}</div>`) : '';
+      el.innerHTML = `
+        <div class="text-[13.5px] leading-relaxed"><strong>1.</strong>（5分）${formatMath(q.content || '<span class="text-zinc-300">在左侧输入题干，此处实时渲染印刷效果...</span>')}</div>
+        ${optsHtml}
+        <div class="mt-4 px-3 py-2 bg-[#FDF5F4] border-l-2 border-[#C23B2B] text-xs space-y-1">
+          <div><strong class="text-[#C23B2B]">参考答案：</strong>${formatMath(q.answer || '未设置')}</div>
+          ${q.analysis ? `<div><strong class="text-[#C23B2B]">解析：</strong>${formatMath(q.analysis)}</div>` : ''}
+        </div>
+        <div class="pt-2 border-t border-zinc-100 flex flex-wrap gap-1.5 text-[10px] font-sans text-zinc-400">
+          <span>${TYPE_LABELS[q.type]}</span><span>·</span><span>难度 ${q.difficulty}/5</span>
+          ${(q.tags||[]).map(t=>`<span class="px-1.5 py-px rounded bg-zinc-100 text-zinc-600">#${t}</span>`).join('')}
+        </div>
+      `;
+    }
+
+    async function saveQuestionStudio(continueNext) {
+      const q = editingQuestion;
+      if (!q.content.trim()) return toast('请填写题干内容', true);
+      if (!q.answer.trim()) return toast('请设置标准答案', true);
       const payload = {
-        type, difficulty: Number(document.getElementById('mq-diff').value || 2),
-        content: document.getElementById('mq-content').value.trim(),
-        options: optsRaw ? optsRaw.split('|').map(s=>s.trim()).filter(Boolean) : (type==='true_false' ? ['正确','错误'] : []),
-        answer: document.getElementById('mq-answer').value.trim(),
-        tags: document.getElementById('mq-tags').value.split(',').map(s=>s.trim()).filter(Boolean),
-        analysis: document.getElementById('mq-analysis').value.trim()
+        type: q.type, content: q.content.trim(),
+        options: (q.type === 'single' || q.type === 'multiple' || q.type === 'true_false') ? q.options.map(s=>s.trim()).filter(Boolean) : [],
+        answer: q.answer.trim(), analysis: (q.analysis || '').trim(),
+        difficulty: q.difficulty || 2, tags: q.tags || []
       };
-      if (editId) {
-        const updated = await api(`/api/questions/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
-        const i = db.questions.findIndex(q => q.id === editId); if (i >= 0) db.questions[i] = updated;
-        toast('已更新');
+      if (q.id) {
+        const updated = await api(`/api/questions/${q.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+        const i = db.questions.findIndex(x => x.id === q.id); if (i >= 0) db.questions[i] = updated;
+        toast('试题已更新');
+        editingQuestion = null;
       } else {
         const created = await api('/api/questions', { method: 'POST', body: JSON.stringify(payload) });
-        db.questions.unshift(created); toast('已新增试题');
+        db.questions.unshift(created);
+        toast('已录入题库');
+        if (continueNext) {
+          editingQuestion = { id: null, type: q.type, content: '', options: (q.type==='single'||q.type==='multiple')?['','','','']:(q.type==='true_false'?['正确','错误']:[]), answer: q.type==='true_false'?'正确':(q.type==='single'?'A':''), analysis: '', difficulty: q.difficulty, tags: [...(q.tags||[])] };
+        } else {
+          editingQuestion = null;
+        }
       }
-      syncBadges(); closeModal(); renderQuestionsView(document.getElementById('content-area'));
+      syncBadges();
+      renderQuestionsView(document.getElementById('content-area'));
     }
 
     async function deleteQuestion(id) {
@@ -1429,42 +1640,110 @@ D. Hash
       `;
     }
 
-    // --- Module 7: Settings ---
+    // --- Module 7: Rich Multi-Tab Settings Center ---
     function renderSettingsView(area) {
       const s = db.settings;
+      const tabs = [
+        ['org', '机构与卷头'],
+        ['print', '印刷与排版'],
+        ['exam', '考务与监考'],
+        ['backup', '数据与备份'],
+        ['api', '开放接口']
+      ];
       area.innerHTML = `
-        <div class="max-w-xl space-y-4">
-          <form onsubmit="saveSettings(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-3.5 text-xs">
-            <div class="font-semibold text-[13px]">机构与排版默认值</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="block mb-1 text-zinc-500">机构 / 教研组名称</label><input id="set-org" value="${s.orgName||''}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"/></div>
-              <div><label class="block mb-1 text-zinc-500">Typst 中文字体</label><input id="set-font" value="${s.typstFont||''}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"/></div>
-            </div>
-            <div><label class="block mb-1 text-zinc-500">默认页眉</label><input id="set-hdr" value="${s.defaultHeader||''}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"/></div>
-            <div><label class="block mb-1 text-zinc-500">默认页脚</label><input id="set-ftr" value="${s.defaultFooter||''}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"/></div>
-            <div><label class="block mb-1 text-zinc-500">交卷 Webhook 地址</label><input id="set-wh" value="${s.webhookUrl||''}" placeholder="https://..." class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"/></div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[11px] text-zinc-400">服务端 Typst 引擎：${db.typstAvailable ? '已就绪' : '未安装（使用浏览器打印）'}</span>
-              <button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存</button>
-            </div>
-          </form>
-          <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 flex items-center justify-between">
-            <div class="text-xs"><div class="font-medium text-seal">重置数据库示例</div><div class="text-[11px] text-zinc-500">清空当前数据库并恢复初始示例数据。</div></div>
-            <button onclick="resetAllData()" class="px-3 py-1.5 rounded-md border border-seal/40 text-seal text-xs hover:bg-seal/5">重置</button>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start max-w-4xl">
+          <div class="md:col-span-3 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-1.5 space-y-0.5 text-xs">
+            ${tabs.map(([k, lbl]) => `
+              <button onclick="settingsTab='${k}'; renderSettingsView(document.getElementById('content-area'))" class="w-full text-left px-3 py-2 rounded-md font-medium ${settingsTab===k ? 'bg-muted-light dark:bg-muted-dark text-zinc-950 dark:text-white' : 'text-zinc-500 hover:bg-muted-light/50 dark:hover:bg-muted-dark/40'}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          <div class="md:col-span-9 space-y-4 text-xs">
+            ${settingsTab === 'org' ? `
+              <form onsubmit="saveSettingsPartial(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4">
+                <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">机构印记与卷头默认配置</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div><label class="block mb-1 text-zinc-500">学校 / 教研机构名称</label><input name="orgName" value="${escapeHtml(s.orgName||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                  <div><label class="block mb-1 text-zinc-500">默认卷头密级标</label><select name="defaultSecret" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"><option value="" ${!s.defaultSecret?'selected':''}>无</option><option value="绝密★启用前" ${s.defaultSecret==='绝密★启用前'?'selected':''}>绝密★启用前</option><option value="内部资料·注意保存" ${s.defaultSecret==='内部资料·注意保存'?'selected':''}>内部资料·注意保存</option></select></div>
+                </div>
+                <div><label class="block mb-1 text-zinc-500">默认试卷页眉（副标题）</label><input name="defaultHeader" value="${escapeHtml(s.defaultHeader||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                <div><label class="block mb-1 text-zinc-500">默认试卷页脚</label><input name="defaultFooter" value="${escapeHtml(s.defaultFooter||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存配置</button></div>
+              </form>
+            ` : settingsTab === 'print' ? `
+              <form onsubmit="saveSettingsPartial(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4">
+                <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">印刷规格与 Typst 排版引擎</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div><label class="block mb-1 text-zinc-500">新建试卷默认纸张</label><select name="defaultPageSize" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2">${Object.entries(PAPER_FORMATS).map(([k,f])=>`<option value="${k}" ${(s.defaultPageSize||'8K')===k?'selected':''}>${f.label} (${f.mm})</option>`).join('')}</select></div>
+                  <div><label class="block mb-1 text-zinc-500">默认页边距 (mm)</label><input name="defaultMarginMm" type="number" min="10" max="30" value="${s.defaultMarginMm||18}" class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                  <div><label class="block mb-1 text-zinc-500">Typst 默认中文字体</label><input name="typstFont" value="${escapeHtml(s.typstFont||'Noto Serif CJK SC')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                  <div><label class="block mb-1 text-zinc-500">Typst 默认字号</label><input name="typstSize" value="${escapeHtml(s.typstSize||'10.5pt')}" class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                </div>
+                <div class="p-3 rounded-md bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark flex items-center justify-between">
+                  <span class="text-zinc-500">服务端 Typst 编译引擎</span>
+                  <span class="font-mono font-medium ${db.typstAvailable?'text-emerald-600 dark:text-emerald-400':'text-amber-600 dark:text-amber-400'}">${db.typstAvailable ? '● 已就绪（矢量 PDF 导出可用）' : '○ 未检测到（当前使用浏览器打印）'}</span>
+                </div>
+                <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存配置</button></div>
+              </form>
+            ` : settingsTab === 'exam' ? `
+              <form onsubmit="saveSettingsPartial(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4">
+                <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">考务与防作弊默认策略</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div><label class="block mb-1 text-zinc-500">默认考试时长（分钟）</label><input name="defaultDuration" type="number" min="15" max="300" value="${s.defaultDuration||120}" class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                  <div><label class="block mb-1 text-zinc-500">切屏异常告警阈值（次）</label><input name="switchAlertLimit" type="number" min="1" max="20" value="${s.switchAlertLimit||3}" class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                </div>
+                <label class="flex items-center justify-between p-3 rounded-md bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark cursor-pointer">
+                  <div><div class="font-medium">交卷后立即向考生展示客观题得分</div><div class="text-[11px] text-zinc-400 mt-0.5">关闭后考生交卷仅看到“提交成功”提示</div></div>
+                  <input type="checkbox" name="showScoreAfter" ${s.showScoreAfter!==false?'checked':''} class="accent-zinc-900 dark:accent-zinc-100"/>
+                </label>
+                <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存配置</button></div>
+              </form>
+            ` : settingsTab === 'backup' ? `
+              <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4">
+                <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">数据资产与备份恢复</div>
+                <div class="grid grid-cols-4 gap-2 text-center p-3 rounded-md bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark font-mono">
+                  <div><div class="text-[10px] text-zinc-400">试题</div><div class="text-base font-semibold">${db.questions.length}</div></div>
+                  <div><div class="text-[10px] text-zinc-400">试卷</div><div class="text-base font-semibold">${db.papers.length}</div></div>
+                  <div><div class="text-[10px] text-zinc-400">场次</div><div class="text-base font-semibold">${db.sessions.length}</div></div>
+                  <div><div class="text-[10px] text-zinc-400">答卷</div><div class="text-base font-semibold">${db.attempts.length}</div></div>
+                </div>
+                <div class="flex items-center justify-between p-3.5 rounded-md border border-line-light dark:border-line-dark">
+                  <div><div class="font-medium">导出全库 JSON 备份</div><div class="text-[11px] text-zinc-400 mt-0.5">包含全部试题、试卷排版、考场与答卷成绩</div></div>
+                  <button onclick="window.open('/api/backup.json','_blank')" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">下载备份</button>
+                </div>
+                <div class="flex items-center justify-between p-3.5 rounded-md border border-seal/35">
+                  <div><div class="font-medium text-seal">重置为 2017 河南高考全国Ⅰ卷全科示例库</div><div class="text-[11px] text-zinc-400 mt-0.5">清空当前数据库并恢复语文/数学/英语/理综/文综全套试卷</div></div>
+                  <button onclick="resetAllData()" class="px-3 py-1.5 rounded-md border border-seal/40 text-seal hover:bg-seal/5">立即重置</button>
+                </div>
+              </div>
+            ` : `
+              <form onsubmit="saveSettingsPartial(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4">
+                <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">开放接口与集群扩展</div>
+                <div><label class="block mb-1 text-zinc-500">交卷事件 Webhook 回调地址</label><input name="webhookUrl" value="${escapeHtml(s.webhookUrl||'')}" placeholder="https://api.school.edu/wepaper/hook" class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                <div class="p-3 rounded-md bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark font-mono text-[11px] space-y-1 text-zinc-500">
+                  <div>健康检查：GET /api/health</div>
+                  <div>成绩导出：GET /api/attempts/export.csv</div>
+                  <div>矢量 PDF：GET /api/papers/:id/pdf</div>
+                </div>
+                <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存配置</button></div>
+              </form>
+            `}
           </div>
         </div>
       `;
     }
-    async function saveSettings(e) {
+
+    async function saveSettingsPartial(e) {
       e.preventDefault();
-      db.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({
-        orgName: document.getElementById('set-org').value.trim(),
-        typstFont: document.getElementById('set-font').value.trim(),
-        typstSize: db.settings.typstSize || '10.5pt',
-        defaultHeader: document.getElementById('set-hdr').value.trim(),
-        defaultFooter: document.getElementById('set-ftr').value.trim(),
-        webhookUrl: document.getElementById('set-wh').value.trim()
-      }) });
+      const fd = new FormData(e.target);
+      const next = { ...db.settings };
+      for (const [k, v] of fd.entries()) {
+        if (k === 'defaultMarginMm' || k === 'defaultDuration' || k === 'switchAlertLimit') next[k] = Number(v);
+        else if (k === 'showScoreAfter') next[k] = true;
+        else next[k] = String(v).trim();
+      }
+      if (settingsTab === 'exam' && !fd.has('showScoreAfter')) next.showScoreAfter = false;
+      db.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(next) });
       syncBadges(); toast('已保存设置');
     }
     async function resetAllData() {
