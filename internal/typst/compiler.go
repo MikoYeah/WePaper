@@ -168,14 +168,9 @@ func (c *Compiler) GenerateSource(paper model.Paper, qMap map[int64]model.Questi
 	}
 	header.WriteString("#v(4pt)\n#line(length: 100%, stroke: 0.9pt)\n#v(6pt)\n")
 
-	if spec.Columns == 2 {
-		b.WriteString("#place(top + center, scope: \"parent\", float: true)[\n")
-		b.WriteString(header.String())
-		b.WriteString("]\n\n")
-	} else {
-		b.WriteString(header.String())
-		b.WriteString("\n")
-	}
+	b.WriteString("#block(breakable: false)[\n")
+	b.WriteString(header.String())
+	b.WriteString("]\n\n")
 
 	qNum := 1
 	for _, sec := range sections {

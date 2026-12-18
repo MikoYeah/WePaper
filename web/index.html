@@ -1313,16 +1313,21 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         ? `<div class="mt-8 pt-2.5 border-t border-zinc-200 grid grid-cols-2 gap-16 text-center text-[11px] font-serif text-zinc-500"><div>${escapeHtml(paper.title)} · 第 1 页（共 2 页）</div><div>${escapeHtml(paper.title)} · 第 2 页（共 2 页）</div></div>`
         : `<div class="mt-8 pt-2.5 border-t border-zinc-200 text-center text-[11px] font-serif text-zinc-500">第 1 页（共 1 页）· ${escapeHtml(db.settings.defaultFooter||'')}</div>`) : '';
 
+      const headerBlock = `
+        <div class="question-block mb-4">
+          ${secretHtml}
+          <div class="text-center font-serif">
+            <input value="${escapeHtml(paper.subtitle||'')}" oninput="editingPaper.subtitle=this.value" placeholder="点击输入考试名称（如：2017年普通高等学校招生全国统一考试）" class="w-full text-center text-[14px] font-semibold tracking-wider text-zinc-900 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none" />
+            <input value="${escapeHtml(paper.title)}" oninput="editingPaper.title=this.value" placeholder="点击输入科目名称（如：理科综合能力测试）" class="w-full text-center text-[21px] font-bold tracking-[0.16em] text-zinc-950 mt-1 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none pb-0.5" />
+            ${isTeacher ? `<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷 · 含参考答案与解析】</div>` : ''}
+          </div>
+          ${scoreTableHtml}${noticeHtml}${extraNoteHtml}
+          <hr class="border-zinc-900 mt-3" />
+        </div>`;
+
       return `
-        ${sealHtml}${secretHtml}
-        <div class="text-center font-serif">
-          <input value="${escapeHtml(paper.subtitle||'')}" oninput="editingPaper.subtitle=this.value" placeholder="点击输入考试名称（如：2017年普通高等学校招生全国统一考试）" class="w-full text-center text-[15px] font-semibold tracking-wider text-zinc-900 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none" />
-          <input value="${escapeHtml(paper.title)}" oninput="editingPaper.title=this.value" placeholder="点击输入科目名称（如：理科综合能力测试）" class="w-full text-center text-2xl font-bold tracking-[0.18em] text-zinc-950 mt-1 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none pb-0.5" />
-          ${isTeacher ? `<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷 · 含参考答案与解析】</div>` : ''}
-        </div>
-        ${scoreTableHtml}${noticeHtml}${extraNoteHtml}
-        <hr class="border-zinc-900 my-3" />
-        <div class="paper-body-columns font-serif">${bodyHtml}</div>
+        ${sealHtml}
+        <div class="paper-body-columns font-serif">${headerBlock}${bodyHtml}</div>
         ${footerHtml}
       `;
     }
@@ -1775,7 +1780,8 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         return `<div class="question-block mb-3.5" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div><strong>${n}.</strong>（${it.score}分）${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`;
       }).join('')}</div>`).join('');
       const footerHtml = l.showFooter ? (fmt.cols === 2 ? `<div class="mt-8 pt-2.5 border-t border-zinc-200 grid grid-cols-2 gap-16 text-center text-[11px] font-serif text-zinc-500"><div>${paper.title} · 第 1 页（共 2 页）</div><div>${paper.title} · 第 2 页（共 2 页）</div></div>` : `<div class="mt-8 pt-2.5 border-t border-zinc-200 text-center text-[11px] font-serif text-zinc-500">第 1 页（共 1 页）· ${db.settings.defaultFooter||''}</div>`) : '';
-      return `${sealHtml}${secretHtml}<div class="text-center font-serif"><div class="text-[15px] font-semibold tracking-wider text-zinc-900">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div><h1 class="text-2xl font-bold tracking-[0.18em] text-zinc-950 mt-1">${escapeHtml(paper.title)}${abVariant==='B'?'（B 卷）':''}</h1>${isTeacher?'<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷】</div>':''}</div>${scoreTableHtml}${noticeHtml}${extraNoteHtml}<hr class="border-zinc-900 my-3" /><div class="paper-body-columns font-serif">${bodyHtml}</div>${footerHtml}`;
+      const headerBlock = `<div class="question-block mb-4">${secretHtml}<div class="text-center font-serif"><div class="text-[14px] font-semibold tracking-wider text-zinc-900">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div><h1 class="text-[21px] font-bold tracking-[0.16em] text-zinc-950 mt-1">${escapeHtml(paper.title)}${abVariant==='B'?'（B 卷）':''}</h1>${isTeacher?'<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷】</div>':''}</div>${scoreTableHtml}${noticeHtml}${extraNoteHtml}<hr class="border-zinc-900 mt-3" /></div>`;
+      return `${sealHtml}<div class="paper-body-columns font-serif">${headerBlock}${bodyHtml}</div>${footerHtml}`;
     }
 
     // --- Module 5: Sessions ---
