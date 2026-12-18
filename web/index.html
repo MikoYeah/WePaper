@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -292,7 +294,17 @@
     let printPaperId = 1;
     let printZoom = 0.58;
     let printDocType = 'paper'; // 'paper' | 'answerSheet'
-    let answerSheetCfg = { showExamNoGrid: false, examNoDigits: 14, essayChars: 800, englishLines: 14, showBorderWarn: true };
+    let answerSheetCfg = { showExamNoGrid: false, examNoDigits: 14, essayChars: 800, englishLines: 14, showBorderWarn: true, qrStudentId: 0 };
+
+    function renderQRDataURI(text, cellSize = 3) {
+      if (typeof window.qrcode !== 'function') return '';
+      try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
+        return qr.createDataURL(cellSize, 2);
+      } catch { return ''; }
+    }
     let showTypstDrawer = false;
     let cachedTypstSource = '';
     let abVariant = 'normal';
@@ -1552,10 +1564,14 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;gap:6px">
-                <div style="flex:1;border:1.5px dashed #475569;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#475569">
-                  <div style="font-weight:700;font-size:12px;color:#111;margin-bottom:2px">贴 条 形 码 区</div>
-                  <div style="font-size:9.5px;line-height:1.4">正面朝上，切勿贴出虚线方框</div>
-                </div>
+                ${(() => {
+                  const st = cfg.qrStudentId ? (db.students || []).find(s => s.id === cfg.qrStudentId) : null;
+                  const qrImg = st ? renderQRDataURI(`WP|${st.studentNo}|${st.name}`, 3) : '';
+                  if (st && qrImg) {
+                    return `<div style="flex:1;border:1.5px solid #111;padding:4px 8px;display:flex;align-items:center;justify-content:center;gap:8px"><img src="${qrImg}" style="width:68px;height:68px;image-rendering:pixelated"/><div style="font-size:10px;line-height:1.45;text-align:left"><div style="font-weight:700;font-size:11px;color:#111">${escapeHtml(st.name)}</div><div style="font-family:monospace;font-size:9.5px;color:#334155">${escapeHtml(st.studentNo)}</div><div style="font-size:9px;color:#64748B">机读身份二维码</div></div></div>`;
+                  }
+                  return `<div style="flex:1;border:1.5px dashed #475569;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#475569"><div style="font-weight:700;font-size:12px;color:#111;margin-bottom:2px">贴 条 形 码 区</div><div style="font-size:9.5px;line-height:1.4">正面朝上，切勿贴出虚线方框</div></div>`;
+                })()}
                 <div style="border:1.5px solid #111;padding:4px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px">
                   <span style="font-weight:700;color:#111;white-space:nowrap">缺考标记 <span class="as-bubble" style="width:18px;height:11px;vertical-align:middle;margin-left:3px"></span></span>
                   <span style="font-size:9px;color:#52525B">考生禁填，监考员用2B铅笔填涂</span>
@@ -2199,6 +2215,13 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                     <option value="14" ${(answerSheetCfg.examNoDigits||14)===14?'selected':''}>14 位（河南高考标准考生号）</option>
                     <option value="12" ${answerSheetCfg.examNoDigits===12?'selected':''}>12 位（地市联考）</option>
                     <option value="10" ${answerSheetCfg.examNoDigits===10?'selected':''}>10 位（校内模拟考）</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="text-[11px] text-zinc-500 mb-1">预印考生二维码（扫码自动识人）</div>
+                  <select onchange="answerSheetCfg.qrStudentId=Number(this.value); renderPrintView(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1">
+                    <option value="0" ${!answerSheetCfg.qrStudentId?'selected':''}>空白条形码粘贴框（通用卡）</option>
+                    ${(db.students||[]).map(s=>`<option value="${s.id}" ${answerSheetCfg.qrStudentId===s.id?'selected':''}>${escapeHtml(s.name)} (${escapeHtml(s.studentNo)})</option>`).join('')}
                   </select>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -3077,198 +3100,238 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       db.users = db.users.filter(u => u.id !== id); renderOrgView(document.getElementById('content-area')); toast('已删除账号');
     }
 
-    // --- Module 9: Real OMR Answer Sheet Scanner & Subjective Crop-Slicer (扫卡与网阅) ---
-    let omrState = {
+    // --- Module 9: Industrial-Grade Batch OMR Scanner (4-Corner Homography Deskew + Barcode/QR + Batch Queue) ---
+    let omrBatch = {
       paperId: null,
-      studentName: '',
-      studentNo: '',
-      img: null,
-      // Normalized ROI box for the OMR bubble area (0..1) — draggable/adjustable by user
+      queue: [], // [{ id, filename, img, rawCanvas, deskewCanvas, corners:{tl,tr,br,bl}, foundCorners, barcodeRaw, studentNo, studentName, rosterMatched, detectedAnswers, crops, uploadedCrops, objScore, status:'processing'|'ready'|'review'|'submitted', warn }]
+      selectedId: null,
+      viewMode: 'deskew', // 'deskew' | 'raw'
       omrROI: { x: 0.05, y: 0.30, w: 0.41, h: 0.24 },
-      threshold: 165, // darkness threshold (0..255, lower = darker)
-      detectedAnswers: {}, // qId -> 'A' | 'B' | ...
-      crops: {}, // qId -> dataUrl
-      uploadedCrops: {} // qId -> /media/...
+      threshold: 165,
+      draggingCorner: null
     };
 
-    function renderOMRView(area) {
-      if (!omrState.paperId && db.papers[0]) omrState.paperId = db.papers[0].id;
-      const paper = db.papers.find(p => p.id === omrState.paperId) || db.papers[0];
-      if (!paper) { area.innerHTML = `<div class="p-10 text-center text-xs text-zinc-400">暂无试卷</div>`; return; }
-
-      const numbered = [];
-      let qn = 1;
-      paper.items.forEach((it, idx) => { const q = resolvePaperQuestion(it, idx); if (q) numbered.push({ n: qn++, it, q }); });
-      const objItems = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
-      const subjItems = numbered.filter(x => x.q.type === 'short');
-
-      area.innerHTML = `
-        <div class="space-y-4 text-xs">
-          <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 flex flex-wrap items-end justify-between gap-3">
-            <div class="flex flex-wrap items-end gap-3">
-              <div>
-                <div class="text-[11px] text-zinc-500 mb-1">目标试卷</div>
-                <select onchange="omrState.paperId=Number(this.value); omrState.detectedAnswers={}; omrState.crops={}; renderOMRView(document.getElementById('content-area'))" class="rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5 font-medium">
-                  ${db.papers.map(p=>`<option value="${p.id}" ${p.id===paper.id?'selected':''}>${p.title}</option>`).join('')}
-                </select>
-              </div>
-              <div>
-                <div class="text-[11px] text-zinc-500 mb-1">考生姓名</div>
-                <input value="${escapeHtml(omrState.studentName)}" oninput="omrState.studentName=this.value" list="roster-names" placeholder="输入或选择花名册学生" class="px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark w-36"/>
-                <datalist id="roster-names">${(db.students||[]).map(s=>`<option value="${escapeHtml(s.name)}">${escapeHtml(s.studentNo)}</option>`).join('')}</datalist>
-              </div>
-              <div>
-                <div class="text-[11px] text-zinc-500 mb-1">准考证号</div>
-                <input value="${escapeHtml(omrState.studentNo)}" oninput="omrState.studentNo=this.value" placeholder="14位考生号" class="font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark w-40"/>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <label class="px-3.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:border-zinc-900 cursor-pointer font-medium">
-                上传答题卡扫描图 / 照片
-                <input type="file" accept="image/*" onchange="loadOMRImage(this.files[0]); this.value=''" class="hidden"/>
-              </label>
-              <button onclick="runOMRDetection()" ${!omrState.img?'disabled':''} class="px-3.5 py-1.5 rounded-md border border-zinc-900 dark:border-zinc-100 font-medium disabled:opacity-40">自动识读涂卡 + 切块</button>
-              <button onclick="submitOMRAttempt()" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">入库并进入流水线网阅 →</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-            <!-- Left: Interactive Canvas with OMR ROI Overlay -->
-            <div class="xl:col-span-7 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-semibold">答题卡图像识别画布（绿框 = 选择题 OMR 扫描区）</span>
-                <div class="flex items-center gap-2 text-[11px]">
-                  <span class="text-zinc-500">涂黑阈值</span>
-                  <input type="range" min="80" max="225" value="${omrState.threshold}" oninput="omrState.threshold=Number(this.value); drawOMRCanvas()" class="w-24 accent-zinc-900"/>
-                  <span class="font-mono w-7">${omrState.threshold}</span>
-                </div>
-              </div>
-              ${omrState.img ? `
-                <div class="grid grid-cols-4 gap-2 text-[11px] bg-bg-light dark:bg-bg-dark p-2 rounded border border-line-light dark:border-line-dark">
-                  <label>左 X% <input type="number" step="1" min="0" max="90" value="${Math.round(omrState.omrROI.x*100)}" oninput="omrState.omrROI.x=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
-                  <label>上 Y% <input type="number" step="1" min="0" max="90" value="${Math.round(omrState.omrROI.y*100)}" oninput="omrState.omrROI.y=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
-                  <label>宽 W% <input type="number" step="1" min="5" max="100" value="${Math.round(omrState.omrROI.w*100)}" oninput="omrState.omrROI.w=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
-                  <label>高 H% <input type="number" step="1" min="5" max="100" value="${Math.round(omrState.omrROI.h*100)}" oninput="omrState.omrROI.h=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
-                </div>
-                <canvas id="omr-canvas" class="w-full rounded border border-line-light dark:border-line-dark bg-zinc-100"></canvas>
-              ` : `
-                <div class="py-20 text-center border-2 border-dashed border-line-light dark:border-line-dark rounded-md space-y-2">
-                  <div class="font-medium text-sm">上传已填涂的 WePaper 纸质答题卡扫描件或手机拍照图</div>
-                  <div class="text-zinc-400">支持像素灰度自动识别 2B 铅笔涂卡（可手动点改校对），并自动切块裁剪主观题手写区入库供老师网阅</div>
-                </div>
-              `}
-            </div>
-
-            <!-- Right: Detected OMR Bubbles (click-to-verify) + Subjective Crops -->
-            <div class="xl:col-span-5 space-y-4">
-              <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                  <span class="font-semibold">客观题识读结果（共 ${objItems.length} 题 · 点击可人工校对）</span>
-                  <span class="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">已识 ${Object.keys(omrState.detectedAnswers).length} 题</span>
-                </div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-64 overflow-y-auto">
-                  ${objItems.map(({ n, q }) => {
-                    const val = omrState.detectedAnswers[String(q.id)] || '';
-                    const opts = q.type === 'true_false' ? ['正确', '错误'] : ['A', 'B', 'C', 'D'];
-                    return `
-                      <div class="flex items-center justify-between gap-1 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light/60 dark:bg-bg-dark/40">
-                        <span class="font-mono font-semibold text-[11px]">${String(n).padStart(2,'0')}</span>
-                        <div class="flex gap-0.5">
-                          ${opts.map(o => `<button type="button" onclick="toggleOMRAns('${q.id}','${o}','${q.type}')" class="px-1 py-px rounded text-[10px] font-mono ${val.split(',').includes(o)?'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold':'text-zinc-400 hover:text-zinc-900'}">${o==='正确'?'T':o==='错误'?'F':o}</button>`).join('')}
-                        </div>
-                      </div>`;
-                  }).join('')}
-                </div>
-              </div>
-
-              <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
-                <div class="font-semibold">主观题手写切块预览（共 ${subjItems.length} 题 · 提交后进入流水线阅卷）</div>
-                <div class="space-y-2 max-h-64 overflow-y-auto">
-                  ${subjItems.map(({ n, q }) => {
-                    const cropUrl = omrState.crops[String(q.id)];
-                    return `
-                      <div class="p-2 rounded border border-line-light dark:border-line-dark bg-bg-light/50 dark:bg-bg-dark/30 space-y-1.5">
-                        <div class="flex items-center justify-between text-[11px]">
-                          <span class="font-mono font-semibold">第 ${n} 题</span>
-                          <label class="text-zinc-500 hover:underline cursor-pointer">单独上传本题手写图<input type="file" accept="image/*" onchange="uploadSingleSubjCrop('${q.id}', this.files[0]); this.value=''" class="hidden"/></label>
-                        </div>
-                        ${cropUrl ? `<img src="${cropUrl}" class="max-h-24 w-full object-contain rounded bg-white border border-line-light"/>` : `<div class="text-[11px] text-zinc-400">点击「自动识读涂卡 + 切块」或手动上传本题拍照图</div>`}
-                      </div>`;
-                  }).join('') || `<div class="text-zinc-400">本卷无主观题</div>`}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-      if (omrState.img) setTimeout(drawOMRCanvas, 20);
+    // 1. Pure-JS 3x3 Homography Solver (Gaussian Elimination with Partial Pivoting)
+    function solveHomography(srcPts, dstPts) {
+      // Maps dst (u,v) -> src (x,y) so inverse warp has zero holes
+      const A = [];
+      for (let i = 0; i < 4; i++) {
+        const u = dstPts[i].x, v = dstPts[i].y;
+        const x = srcPts[i].x, y = srcPts[i].y;
+        A.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x]);
+        A.push([0, 0, 0, u, v, 1, -u * y, -v * y, y]);
+      }
+      const n = 8;
+      for (let col = 0; col < n; col++) {
+        let maxR = col;
+        for (let r = col + 1; r < n; r++) if (Math.abs(A[r][col]) > Math.abs(A[maxR][col])) maxR = r;
+        [A[col], A[maxR]] = [A[maxR], A[col]];
+        const piv = A[col][col] || 1e-12;
+        for (let c = col; c <= n; c++) A[col][c] /= piv;
+        for (let r = 0; r < n; r++) {
+          if (r === col) continue;
+          const f = A[r][col];
+          for (let c = col; c <= n; c++) A[r][c] -= f * A[col][c];
+        }
+      }
+      return [A[0][8], A[1][8], A[2][8], A[3][8], A[4][8], A[5][8], A[6][8], A[7][8], 1];
     }
 
-    function loadOMRImage(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          omrState.img = img;
-          omrState.detectedAnswers = {};
-          omrState.crops = {};
-          renderOMRView(document.getElementById('content-area'));
-          toast('已加载答题卡图像，调整绿框对准选择题区后点击「自动识读」');
-        };
-        img.src = reader.result;
+    // 2. Auto-Detect 4 Corner Black Fiducial Squares (.as-corner-tl/tr/bl/br)
+    function detectFiducialCorners(srcCanvas) {
+      const w = srcCanvas.width, h = srcCanvas.height;
+      const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      const imgData = ctx.getImageData(0, 0, w, h).data;
+      const lum = (x, y) => {
+        const i = (y * w + x) * 4;
+        return 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
       };
-      reader.readAsDataURL(file);
+      const win = Math.max(6, Math.round(w * 0.008));
+      const step = Math.max(2, Math.round(win / 3));
+      const qW = Math.round(w * 0.18), qH = Math.round(h * 0.18);
+
+      const searchQuad = (x0, y0, x1, y1, defX, defY) => {
+        let bestScore = -1e9, bestX = defX, bestY = defY, bestIn = 255;
+        for (let y = y0 + win; y < y1 - win; y += step) {
+          for (let x = x0 + win; x < x1 - win; x += step) {
+            // Inside square average luminance
+            let inSum = 0, inCnt = 0;
+            for (let dy = -Math.floor(win / 2); dy <= Math.floor(win / 2); dy += 2) {
+              for (let dx = -Math.floor(win / 2); dx <= Math.floor(win / 2); dx += 2) {
+                inSum += lum(x + dx, y + dy); inCnt++;
+              }
+            }
+            const inAvg = inSum / (inCnt || 1);
+            if (inAvg > 105) continue;
+            // Ring around square should be bright white paper!
+            const rOff = win + 3;
+            const ringAvg = (
+              lum(Math.max(0, x - rOff), y) + lum(Math.min(w - 1, x + rOff), y) +
+              lum(x, Math.max(0, y - rOff)) + lum(x, Math.min(h - 1, y + rOff))
+            ) / 4;
+            const score = (ringAvg - inAvg) * 1.4 - inAvg * 0.5;
+            if (score > bestScore) { bestScore = score; bestX = x; bestY = y; bestIn = inAvg; }
+          }
+        }
+        const found = bestScore > 70 && bestIn < 95;
+        return { x: (found ? bestX : defX) / w, y: (found ? bestY : defY) / h, found };
+      };
+
+      const tl = searchQuad(0, 0, qW, qH, Math.round(w * 0.014), Math.round(h * 0.02));
+      const tr = searchQuad(w - qW, 0, w, qH, Math.round(w * 0.986), Math.round(h * 0.02));
+      const bl = searchQuad(0, h - qH, qW, h, Math.round(w * 0.014), Math.round(h * 0.98));
+      const br = searchQuad(w - qW, h - qH, w, h, Math.round(w * 0.986), Math.round(h * 0.98));
+      const foundCount = [tl, tr, br, bl].filter(p => p.found).length;
+      return { tl: { x: tl.x, y: tl.y }, tr: { x: tr.x, y: tr.y }, br: { x: br.x, y: br.y }, bl: { x: bl.x, y: bl.y }, foundCount };
     }
 
-    function drawOMRCanvas() {
-      const cvs = document.getElementById('omr-canvas');
-      if (!cvs || !omrState.img) return;
-      const img = omrState.img;
-      cvs.width = img.naturalWidth;
-      cvs.height = img.naturalHeight;
-      const ctx = cvs.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const r = omrState.omrROI;
-      ctx.strokeStyle = '#10B981';
-      ctx.lineWidth = Math.max(3, cvs.width * 0.003);
-      ctx.strokeRect(r.x * cvs.width, r.y * cvs.height, r.w * cvs.width, r.h * cvs.height);
+    // 3. Perspective Homography Warp onto Normalized Deskewed Sheet
+    function warpPerspectiveCanvas(srcCanvas, corners, outW = 1200, outH = 832) {
+      const sw = srcCanvas.width, sh = srcCanvas.height;
+      const sData = srcCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
+      const dst = document.createElement('canvas');
+      dst.width = outW; dst.height = outH;
+      const dCtx = dst.getContext('2d');
+      const dImg = dCtx.createImageData(outW, outH);
+      const dd = dImg.data;
+
+      // Map the 4 fiducial centers onto exact normalized fiducial positions (1.4% inset)
+      const mx = outW * 0.014, my = outH * 0.02;
+      const srcPts = [
+        { x: corners.tl.x * sw, y: corners.tl.y * sh },
+        { x: corners.tr.x * sw, y: corners.tr.y * sh },
+        { x: corners.br.x * sw, y: corners.br.y * sh },
+        { x: corners.bl.x * sw, y: corners.bl.y * sh }
+      ];
+      const dstPts = [
+        { x: mx, y: my },
+        { x: outW - mx, y: my },
+        { x: outW - mx, y: outH - my },
+        { x: mx, y: outH - my }
+      ];
+      const H = solveHomography(srcPts, dstPts);
+
+      for (let v = 0; v < outH; v++) {
+        for (let u = 0; u < outW; u++) {
+          const denom = H[6] * u + H[7] * v + H[8];
+          const sx = (H[0] * u + H[1] * v + H[2]) / denom;
+          const sy = (H[3] * u + H[4] * v + H[5]) / denom;
+          const di = (v * outW + u) * 4;
+          if (sx >= 0 && sx < sw - 1 && sy >= 0 && sy < sh - 1) {
+            const x0 = sx | 0, y0 = sy | 0;
+            const fx = sx - x0, fy = sy - y0;
+            const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
+            const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+            dd[di]     = sData[i00] * w00 + sData[i10] * w10 + sData[i01] * w01 + sData[i11] * w11;
+            dd[di + 1] = sData[i00+1] * w00 + sData[i10+1] * w10 + sData[i01+1] * w01 + sData[i11+1] * w11;
+            dd[di + 2] = sData[i00+2] * w00 + sData[i10+2] * w10 + sData[i01+2] * w01 + sData[i11+2] * w11;
+            dd[di + 3] = 255;
+          } else {
+            dd[di] = dd[di + 1] = dd[di + 2] = 255; dd[di + 3] = 255;
+          }
+        }
+      }
+      dCtx.putImageData(dImg, 0, 0);
+      return dst;
     }
 
-    function runOMRDetection() {
-      if (!omrState.img) return;
-      const paper = db.papers.find(p => p.id === omrState.paperId);
-      if (!paper) return;
-      const cvs = document.getElementById('omr-canvas');
-      if (!cvs) return;
-      const img = omrState.img;
-      // Draw clean image to read raw pixels without green overlay
-      const off = document.createElement('canvas');
-      off.width = img.naturalWidth; off.height = img.naturalHeight;
-      const ctx = off.getContext('2d');
-      ctx.drawImage(img, 0, 0);
+    // 4. Barcode / QR Auto-Decoder (Native BarcodeDetector + jsQR universal fallback)
+    async function decodeStudentBarcode(canvas) {
+      const tryDecodeRegion = async (rx, ry, rw, rh) => {
+        const sub = document.createElement('canvas');
+        sub.width = rw; sub.height = rh;
+        sub.getContext('2d').drawImage(canvas, rx, ry, rw, rh, 0, 0, rw, rh);
+        // A. Native BarcodeDetector (Code128 / Code39 / EAN / QR)
+        if ('BarcodeDetector' in window) {
+          try {
+            const det = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'data_matrix'] });
+            const res = await det.detect(sub);
+            if (res && res.length && res[0].rawValue) return res[0].rawValue.trim();
+          } catch {}
+        }
+        // B. Universal jsQR fallback
+        if (typeof window.jsQR === 'function') {
+          const id = sub.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, rw, rh);
+          const code = window.jsQR(id.data, rw, rh, { inversionAttempts: 'dontInvert' });
+          if (code && code.data) return code.data.trim();
+        }
+        return '';
+      };
+      // First scan Barcode/QR box in top-middle-left (where 贴条形码区 sits on 8K sheet)
+      const w = canvas.width, h = canvas.height;
+      let raw = await tryDecodeRegion(Math.round(w * 0.25), Math.round(h * 0.04), Math.round(w * 0.28), Math.round(h * 0.28));
+      if (!raw) raw = await tryDecodeRegion(0, 0, Math.round(w * 0.55), Math.round(h * 0.35));
+      if (!raw) raw = await tryDecodeRegion(0, 0, w, h);
+      return raw;
+    }
 
+    function matchStudentFromBarcode(raw) {
+      if (!raw) return { studentNo: '', studentName: '', rosterMatched: false };
+      let no = raw, name = '';
+      if (raw.startsWith('WP|')) {
+        const parts = raw.split('|');
+        no = (parts[1] || '').trim();
+        name = (parts[2] || '').trim();
+      }
+      const hit = (db.students || []).find(s => s.studentNo === no || (name && s.name === name));
+      if (hit) return { studentNo: hit.studentNo, studentName: hit.name, rosterMatched: true };
+      return { studentNo: no, studentName: name, rosterMatched: false };
+    }
+
+    // 5. Full CV Pipeline for One Scanned Sheet
+    async function analyzeOMRItem(item, paper, keepManualCorners = false) {
+      const img = item.img;
+      const raw = document.createElement('canvas');
+      const maxDim = 1500;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      raw.width = Math.round(img.naturalWidth * scale);
+      raw.height = Math.round(img.naturalHeight * scale);
+      raw.getContext('2d').drawImage(img, 0, 0, raw.width, raw.height);
+      item.rawCanvas = raw;
+
+      if (!keepManualCorners || !item.corners) {
+        const det = detectFiducialCorners(raw);
+        item.corners = { tl: det.tl, tr: det.tr, br: det.br, bl: det.bl };
+        item.foundCorners = det.foundCount;
+      }
+
+      const fmt = PAPER_FORMATS[paper.layout?.pageSize] || PAPER_FORMATS['8K'];
+      const outW = fmt.cols === 2 ? 1200 : 800;
+      const outH = fmt.cols === 2 ? 832 : 1131;
+      const deskew = warpPerspectiveCanvas(raw, item.corners, outW, outH);
+      item.deskewCanvas = deskew;
+
+      // Barcode / QR lookup
+      const barcodeRaw = await decodeStudentBarcode(deskew);
+      item.barcodeRaw = barcodeRaw;
+      if (barcodeRaw) {
+        const m = matchStudentFromBarcode(barcodeRaw);
+        item.studentNo = m.studentNo || item.studentNo;
+        item.studentName = m.studentName || item.studentName;
+        item.rosterMatched = m.rosterMatched;
+      }
+
+      // OMR Bubble Detection on Deskewed Canvas
+      const ctx = deskew.getContext('2d', { willReadFrequently: true });
       const numbered = [];
       let qn = 1;
       paper.items.forEach((it, idx) => { const q = resolvePaperQuestion(it, idx); if (q) numbered.push({ n: qn++, it, q }); });
       const objItems = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
       const subjItems = numbered.filter(x => x.q.type === 'short');
 
-      // Sample 5-row x 3-col group layout inside omrROI
-      const r = omrState.omrROI;
-      const rx = Math.round(r.x * off.width), ry = Math.round(r.y * off.height);
-      const rw = Math.round(r.w * off.width), rh = Math.round(r.h * off.height);
+      const r = omrBatch.omrROI;
+      const rx = Math.round(r.x * outW), ry = Math.round(r.y * outH);
+      const rw = Math.round(r.w * outW), rh = Math.round(r.h * outH);
       const groupCols = 3;
       const totalGroups = Math.ceil(objItems.length / 5);
       const groupRows = Math.max(1, Math.ceil(totalGroups / groupCols));
       const gW = rw / groupCols, gH = rh / groupRows;
 
       const detected = {};
-      objItems.forEach(({ q }, idx) => {
-        const gIdx = Math.floor(idx / 5);
-        const rInG = idx % 5;
-        const gCol = gIdx % groupCols;
-        const gRow = Math.floor(gIdx / groupCols);
+      let objScore = 0;
+      objItems.forEach(({ it, q }, idx) => {
+        const gIdx = Math.floor(idx / 5), rInG = idx % 5;
+        const gCol = gIdx % groupCols, gRow = Math.floor(gIdx / groupCols);
         const opts = q.type === 'true_false' ? ['正确', '错误'] : ['A', 'B', 'C', 'D'];
         const cellX0 = rx + gCol * gW + gW * 0.22;
         const cellW = (gW * 0.72) / opts.length;
@@ -3276,71 +3339,456 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         const scores = opts.map((o, oi) => {
           const sx = Math.max(0, Math.round(cellX0 + oi * cellW));
           const sy = Math.max(0, Math.round(cellY - 4));
-          const sw = Math.max(4, Math.round(cellW * 0.65));
-          const sh = Math.max(4, Math.round((gH / 5) * 0.55));
-          const d = ctx.getImageData(sx, sy, Math.min(sw, off.width - sx), Math.min(sh, off.height - sy)).data;
+          const sw = Math.max(4, Math.round(cellW * 0.62));
+          const sh = Math.max(4, Math.round((gH / 5) * 0.52));
+          const d = ctx.getImageData(sx, sy, Math.min(sw, outW - sx), Math.min(sh, outH - sy)).data;
           let sum = 0;
-          for (let p = 0; p < d.length; p += 4) sum += 0.299 * d[p] + 0.587 * d[p+1] + 0.114 * d[p+2];
+          for (let p = 0; p < d.length; p += 4) sum += 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
           return { o, lum: sum / (d.length / 4 || 1) };
         });
         scores.sort((a, b) => a.lum - b.lum);
         if (q.type === 'multiple') {
-          const picked = scores.filter(x => x.lum < omrState.threshold).map(x => x.o).sort();
+          const picked = scores.filter(x => x.lum < omrBatch.threshold).map(x => x.o).sort();
           if (picked.length) detected[String(q.id)] = picked.join(',');
-        } else if (scores[0] && scores[0].lum < omrState.threshold) {
+        } else if (scores[0] && scores[0].lum < omrBatch.threshold) {
           detected[String(q.id)] = scores[0].o;
         }
+        if (autoScoreQuestion(q, it, detected[String(q.id)])) objScore += Number(it.score || 0);
       });
-      omrState.detectedAnswers = detected;
+      item.detectedAnswers = detected;
+      item.objScore = Math.round(objScore * 10) / 10;
 
-      // Auto-slice right-column subjective regions into individual crop images
+      // Auto-Slice Subjective Handwritten Boxes from Right Column of Deskewed Sheet
       const crops = {};
       if (subjItems.length) {
-        const sliceCount = Math.min(subjItems.length, 6);
-        const sx = Math.round(off.width * 0.51), sw = Math.round(off.width * 0.45);
-        const sh = Math.round((off.height * 0.86) / sliceCount);
+        const sliceCount = Math.min(subjItems.length, 4);
+        const sx = Math.round(outW * 0.515), sw = Math.round(outW * 0.445);
+        const sh = Math.round((outH * 0.84) / sliceCount);
         for (let i = 0; i < sliceCount; i++) {
-          const sy = Math.round(off.height * 0.06 + i * sh);
+          const sy = Math.round(outH * 0.065 + i * sh);
           const cc = document.createElement('canvas');
           cc.width = sw; cc.height = sh;
-          cc.getContext('2d').drawImage(off, sx, sy, sw, sh, 0, 0, sw, sh);
+          cc.getContext('2d').drawImage(deskew, sx, sy, sw, sh, 0, 0, sw, sh);
           crops[String(subjItems[i].q.id)] = cc.toDataURL('image/jpeg', 0.82);
         }
       }
-      omrState.crops = crops;
-      renderOMRView(document.getElementById('content-area'));
-      toast(`已自动识读 ${Object.keys(detected).length} 道客观题，并切出 ${Object.keys(crops).length} 道主观题手写图`);
+      item.crops = crops;
+      item.status = item.studentName ? 'ready' : 'review';
     }
 
-    function toggleOMRAns(qid, opt, type) {
-      const cur = omrState.detectedAnswers[qid] || '';
+    // 6. Generate 3 Realistic Slightly-Tilted Filled Answer Sheets with Real QR Codes (One-Click End-to-End Test!)
+    async function generateSimulatedBatchSheets() {
+      const paper = db.papers.find(p => p.id === omrBatch.paperId) || db.papers[0];
+      if (!paper) return;
+      const students = (db.students || []).slice(0, 3);
+      if (!students.length) return toast('花名册暂无学生', true);
+
+      const numbered = [];
+      let qn = 1;
+      paper.items.forEach((it, idx) => { const q = resolvePaperQuestion(it, idx); if (q) numbered.push({ n: qn++, it, q }); });
+      const objItems = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
+      const subjItems = numbered.filter(x => x.q.type === 'short');
+
+      toast('正在合成 3 张带真实二维码与 2B 填涂的倾斜扫描件...');
+      for (let sIdx = 0; sIdx < students.length; sIdx++) {
+        const st = students[sIdx];
+        const w = 1200, h = 832;
+        const flat = document.createElement('canvas');
+        flat.width = w; flat.height = h;
+        const c = flat.getContext('2d');
+        c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, w, h);
+
+        // 4 corner fiducial black squares (exact 1.4% / 2% center)
+        c.fillStyle = '#000000';
+        const sq = 14, mx = Math.round(w * 0.014) - sq / 2, my = Math.round(h * 0.02) - sq / 2;
+        c.fillRect(mx, my, sq, sq);
+        c.fillRect(w - mx - sq, my, sq, sq);
+        c.fillRect(mx, h - my - sq, sq, sq);
+        c.fillRect(w - mx - sq, h - my - sq, sq, sq);
+
+        // Header + Student Info
+        c.fillStyle = '#111'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center';
+        c.fillText(`${paper.title} 答题卡`, w * 0.25, 48);
+        c.textAlign = 'left'; c.font = '12px sans-serif';
+        c.strokeStyle = '#111'; c.lineWidth = 1.5;
+        c.strokeRect(w * 0.05, 65, w * 0.23, 86);
+        c.fillText(`姓名：${st.name}`, w * 0.06, 92);
+        c.fillText(`考号：${st.studentNo}`, w * 0.06, 120);
+
+        // Real Scannable QR Code inside Barcode Box!
+        c.strokeStyle = '#64748B'; c.setLineDash([4, 3]);
+        c.strokeRect(w * 0.295, 65, w * 0.165, 118);
+        c.setLineDash([]);
+        if (typeof window.qrcode === 'function') {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(`WP|${st.studentNo}|${st.name}`);
+          qr.make();
+          const mc = qr.getModuleCount();
+          const qrSize = 96, cell = qrSize / mc;
+          const qx = Math.round(w * 0.377 - qrSize / 2), qy = 76;
+          c.fillStyle = '#000';
+          for (let r = 0; r < mc; r++) for (let col = 0; col < mc; col++) if (qr.isDark(r, col)) c.fillRect(qx + col * cell, qy + r * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+
+        // OMR Bubble Grid matching omrROI
+        const r = omrBatch.omrROI;
+        const rx = r.x * w, ry = r.y * h, rw = r.w * w, rh = r.h * h;
+        c.strokeStyle = '#111'; c.lineWidth = 1.5;
+        c.strokeRect(rx - 6, ry - 18, rw + 12, rh + 24);
+        const groupCols = 3, totalGroups = Math.ceil(objItems.length / 5), groupRows = Math.max(1, Math.ceil(totalGroups / groupCols));
+        const gW = rw / groupCols, gH = rh / groupRows;
+        objItems.forEach(({ q }, idx) => {
+          const gIdx = Math.floor(idx / 5), rInG = idx % 5;
+          const gCol = gIdx % groupCols, gRow = Math.floor(gIdx / groupCols);
+          const opts = q.type === 'true_false' ? ['正确', '错误'] : ['A', 'B', 'C', 'D'];
+          const cellX0 = rx + gCol * gW + gW * 0.22;
+          const cellW = (gW * 0.72) / opts.length;
+          const cellY = ry + gRow * gH + (rInG + 0.5) * (gH / 5);
+          c.fillStyle = '#111'; c.font = '10px monospace';
+          c.fillText(String(idx + 1).padStart(2, '0'), rx + gCol * gW + 4, cellY + 3);
+          // Student gets ~75% right with realistic variations
+          const ansList = String(q.answer || 'A').split(',').map(x => x.trim());
+          const picked = (idx + sIdx) % 4 === 0 ? [opts[(idx + sIdx) % opts.length]] : ansList;
+          opts.forEach((o, oi) => {
+            const bx = cellX0 + oi * cellW, by = cellY - 5, bw = cellW * 0.62, bh = Math.min(11, (gH / 5) * 0.52);
+            c.strokeStyle = '#334155'; c.lineWidth = 1;
+            c.strokeRect(bx, by, bw, bh);
+            if (picked.includes(o)) { c.fillStyle = '#18181B'; c.fillRect(bx + 1, by + 1, bw - 2, bh - 2); }
+          });
+        });
+
+        // Right Column Subjective Boxes with Mock Handwritten Answers
+        const sliceCount = Math.min(subjItems.length, 4);
+        if (sliceCount > 0) {
+          const sx = w * 0.515, sw = w * 0.445, sh = (h * 0.84) / sliceCount;
+          for (let i = 0; i < sliceCount; i++) {
+            const sy = h * 0.065 + i * sh;
+            c.strokeStyle = '#111'; c.lineWidth = 1.5;
+            c.strokeRect(sx, sy + 4, sw, sh - 10);
+            c.fillStyle = '#111'; c.font = 'bold 13px sans-serif';
+            c.fillText(`${subjItems[i].n}.`, sx + 10, sy + 24);
+            c.fillStyle = '#1E293B'; c.font = 'italic 15px serif';
+            c.fillText(`解：（${st.name}手写）由题意可知，代入已知条件化简得：`, sx + 22, sy + 52);
+            c.fillText(`步骤一：建立关系式并求解，最终结论成立。`, sx + 22, sy + 78);
+          }
+        }
+
+        // Apply slight realistic camera tilt & desk border (-2.5° to +2.8°)
+        const tilt = document.createElement('canvas');
+        tilt.width = w + 80; tilt.height = h + 80;
+        const tc = tilt.getContext('2d');
+        tc.fillStyle = '#D6D3CD'; tc.fillRect(0, 0, tilt.width, tilt.height);
+        tc.save();
+        tc.translate(tilt.width / 2, tilt.height / 2);
+        tc.rotate(((sIdx - 1) * 2.2 + 0.9) * Math.PI / 180);
+        tc.drawImage(flat, -w / 2, -h / 2);
+        tc.restore();
+
+        const dataUrl = tilt.toDataURL('image/jpeg', 0.92);
+        await enqueueOMRDataURL(`仿真扫描件_${st.name}_${sIdx + 1}.jpg`, dataUrl, paper);
+      }
+      renderOMRView(document.getElementById('content-area'));
+      toast('3 张倾斜仿真卡已完成自动纠偏 + 二维码识人 + 涂卡识别 + 主观切块！');
+    }
+
+    function enqueueOMRDataURL(filename, dataUrl, paper) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = async () => {
+          const item = {
+            id: Date.now() + Math.random(),
+            filename, img, rawCanvas: null, deskewCanvas: null,
+            corners: null, foundCorners: 0, barcodeRaw: '',
+            studentNo: '', studentName: '', rosterMatched: false,
+            detectedAnswers: {}, crops: {}, uploadedCrops: {},
+            objScore: 0, status: 'processing'
+          };
+          omrBatch.queue.push(item);
+          if (!omrBatch.selectedId) omrBatch.selectedId = item.id;
+          await analyzeOMRItem(item, paper, false);
+          resolve();
+        };
+        img.src = dataUrl;
+      });
+    }
+
+    async function handleOMRBatchFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      const paper = db.papers.find(p => p.id === omrBatch.paperId) || db.papers[0];
+      if (!paper) return;
+      toast(`开始批量扫描 ${fileList.length} 张答题卡...`);
+      for (const file of Array.from(fileList)) {
+        const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+        await enqueueOMRDataURL(file.name, dataUrl, paper);
+        renderOMRView(document.getElementById('content-area'));
+      }
+      toast(`批量扫描完成：共处理 ${fileList.length} 张答题卡`);
+    }
+
+    function renderOMRView(area) {
+      if (!omrBatch.paperId && db.papers[0]) omrBatch.paperId = db.papers[0].id;
+      const paper = db.papers.find(p => p.id === omrBatch.paperId) || db.papers[0];
+      if (!paper) { area.innerHTML = `<div class="p-10 text-center text-xs text-zinc-400">暂无试卷</div>`; return; }
+
+      const numbered = [];
+      let qn = 1;
+      paper.items.forEach((it, idx) => { const q = resolvePaperQuestion(it, idx); if (q) numbered.push({ n: qn++, it, q }); });
+      const objItems = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
+      const subjItems = numbered.filter(x => x.q.type === 'short');
+      const cur = omrBatch.queue.find(x => x.id === omrBatch.selectedId) || omrBatch.queue[0] || null;
+      if (cur && omrBatch.selectedId !== cur.id) omrBatch.selectedId = cur.id;
+      const readyCount = omrBatch.queue.filter(x => x.status !== 'submitted' && x.studentName).length;
+
+      area.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <!-- Top Industrial Batch Scanner Bar -->
+          <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <div class="text-[11px] text-zinc-500 mb-1">目标试卷</div>
+                <select onchange="omrBatch.paperId=Number(this.value); omrBatch.queue=[]; omrBatch.selectedId=null; renderOMRView(document.getElementById('content-area'))" class="rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5 font-medium">
+                  ${db.papers.map(p=>`<option value="${p.id}" ${p.id===paper.id?'selected':''}>${p.title}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex items-center gap-2 pt-4">
+                <span class="text-zinc-500">涂黑阈值</span>
+                <input type="range" min="80" max="225" value="${omrBatch.threshold}" onchange="omrBatch.threshold=Number(this.value); reanalyzeCurrentOMR(true)" class="w-24 accent-zinc-900"/>
+                <span class="font-mono w-7">${omrBatch.threshold}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="generateSimulatedBatchSheets()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:border-zinc-900 text-zinc-700 dark:text-zinc-200">生成 3 张倾斜仿真卡测试</button>
+              <label class="px-3.5 py-1.5 rounded-md border border-zinc-900 dark:border-zinc-100 font-medium cursor-pointer hover:bg-muted-light dark:hover:bg-muted-dark">
+                批量上传答题卡（可多选）
+                <input type="file" accept="image/*" multiple onchange="handleOMRBatchFiles(this.files); this.value=''" class="hidden"/>
+              </label>
+              <button onclick="submitOMRBatchAll()" ${readyCount===0?'disabled':''} class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium disabled:opacity-40">批量入库 (${readyCount} 份) 并网阅 →</button>
+            </div>
+          </div>
+
+          <!-- Batch Queue Table -->
+          ${omrBatch.queue.length ? `
+            <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
+              <div class="px-4 py-2.5 border-b border-line-light dark:border-line-dark flex items-center justify-between">
+                <span class="font-semibold">批量扫描队列（共 ${omrBatch.queue.length} 张 · 点击行可查看纠偏图与人工校对）</span>
+                <button onclick="omrBatch.queue=[]; omrBatch.selectedId=null; renderOMRView(document.getElementById('content-area'))" class="text-[11px] text-zinc-400 hover:text-seal">清空队列</button>
+              </div>
+              <div class="max-h-48 overflow-y-auto">
+                <table class="w-full text-left">
+                  <thead class="border-b border-line-light dark:border-line-dark text-zinc-500 bg-bg-light/60 dark:bg-bg-dark/40 sticky top-0">
+                    <tr><th class="px-3 py-2 font-medium">#</th><th class="px-3 py-2 font-medium">扫描件</th><th class="px-3 py-2 font-medium">四角纠偏</th><th class="px-3 py-2 font-medium">条码/二维码识别考生</th><th class="px-3 py-2 font-medium">客观题</th><th class="px-3 py-2 font-medium">状态</th><th class="px-3 py-2 font-medium text-right">操作</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-line-light dark:divide-line-dark">
+                    ${omrBatch.queue.map((it, idx) => `
+                      <tr onclick="omrBatch.selectedId=${it.id}; renderOMRView(document.getElementById('content-area'))" class="cursor-pointer ${cur && cur.id===it.id ? 'bg-muted-light/80 dark:bg-muted-dark/70' : 'hover:bg-muted-light/30 dark:hover:bg-muted-dark/20'}">
+                        <td class="px-3 py-2 font-mono text-zinc-400">${idx+1}</td>
+                        <td class="px-3 py-2 truncate max-w-[160px] font-medium">${escapeHtml(it.filename)}</td>
+                        <td class="px-3 py-2 font-mono text-[11px] ${it.foundCorners===4?'text-emerald-600 dark:text-emerald-400':'text-amber-600'}">${it.foundCorners}/4 角点</td>
+                        <td class="px-3 py-2" onclick="event.stopPropagation()">
+                          <div class="flex items-center gap-1.5">
+                            <input value="${escapeHtml(it.studentName)}" oninput="updateQueueStudent(${it.id},'studentName',this.value)" placeholder="姓名" class="w-20 px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/>
+                            <input value="${escapeHtml(it.studentNo)}" oninput="updateQueueStudent(${it.id},'studentNo',this.value)" placeholder="准考证号" class="w-32 font-mono px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/>
+                            ${it.barcodeRaw ? `<span class="text-[10px] px-1.5 py-px rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">${it.rosterMatched?'花名册 ✓':'条码 ✓'}</span>` : ''}
+                          </div>
+                        </td>
+                        <td class="px-3 py-2 font-mono">${Object.keys(it.detectedAnswers).length}/${objItems.length} 题 · <strong>${it.objScore}</strong> 分</td>
+                        <td class="px-3 py-2">${it.status==='submitted'?'<span class="text-emerald-600">已入库</span>':it.studentName?'<span class="text-blue-600 dark:text-blue-400">就绪</span>':'<span class="text-amber-600">缺考生名</span>'}</td>
+                        <td class="px-3 py-2 text-right"><button onclick="event.stopPropagation(); omrBatch.queue=omrBatch.queue.filter(x=>x.id!==${it.id}); renderOMRView(document.getElementById('content-area'))" class="text-zinc-400 hover:text-seal">移除</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Inspector Workspace -->
+          ${cur ? `
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+              <div class="xl:col-span-7 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="inline-flex p-0.5 rounded bg-muted-light dark:bg-muted-dark text-[11px]">
+                    <button onclick="omrBatch.viewMode='deskew'; drawActiveOMRCanvas()" class="px-2.5 py-1 rounded ${omrBatch.viewMode==='deskew'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">透视纠偏后标准图 + OMR 绿框</button>
+                    <button onclick="omrBatch.viewMode='raw'; drawActiveOMRCanvas()" class="px-2.5 py-1 rounded ${omrBatch.viewMode==='raw'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">原图 + 4 角定位点（可拖拽校准）</button>
+                  </div>
+                  <button onclick="reanalyzeCurrentOMR(true)" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark text-[11px]">重新透视纠偏 & 识读</button>
+                </div>
+                <canvas id="omr-canvas" class="w-full rounded border border-line-light dark:border-line-dark bg-zinc-100 cursor-crosshair"></canvas>
+                <div class="text-[11px] text-zinc-400 flex flex-wrap justify-between gap-2">
+                  <span>条码原文：<span class="font-mono text-zinc-700 dark:text-zinc-200">${escapeHtml(cur.barcodeRaw || '未检测到条码/二维码')}</span></span>
+                  <span>切换至「原图」可拖拽红点手动校准四角定位块</span>
+                </div>
+              </div>
+
+              <div class="xl:col-span-5 space-y-4">
+                <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="font-semibold">客观题识读校对（${Object.keys(cur.detectedAnswers).length}/${objItems.length} 题 · 自动分 ${cur.objScore}）</span>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto">
+                    ${objItems.map(({ n, q }) => {
+                      const val = cur.detectedAnswers[String(q.id)] || '';
+                      const opts = q.type === 'true_false' ? ['正确', '错误'] : ['A', 'B', 'C', 'D'];
+                      return `
+                        <div class="flex items-center justify-between gap-1 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light/60 dark:bg-bg-dark/40">
+                          <span class="font-mono font-semibold text-[11px]">${String(n).padStart(2,'0')}</span>
+                          <div class="flex gap-0.5">
+                            ${opts.map(o => `<button type="button" onclick="toggleQueueOMRAns(${cur.id},'${q.id}','${o}','${q.type}')" class="px-1 py-px rounded text-[10px] font-mono ${val.split(',').includes(o)?'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold':'text-zinc-400 hover:text-zinc-900'}">${o==='正确'?'T':o==='错误'?'F':o}</button>`).join('')}
+                          </div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
+                  <div class="font-semibold">自动切块主观题手写图（${Object.keys(cur.crops).length} 块）</div>
+                  <div class="space-y-2 max-h-60 overflow-y-auto">
+                    ${subjItems.map(({ n, q }) => {
+                      const cropUrl = cur.crops[String(q.id)];
+                      return `
+                        <div class="p-2 rounded border border-line-light dark:border-line-dark bg-bg-light/50 dark:bg-bg-dark/30 space-y-1.5">
+                          <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-mono font-semibold">第 ${n} 题</span>
+                            <label class="text-zinc-500 hover:underline cursor-pointer">手动替换切块<input type="file" accept="image/*" onchange="uploadQueueSubjCrop(${cur.id},'${q.id}', this.files[0]); this.value=''" class="hidden"/></label>
+                          </div>
+                          ${cropUrl ? `<img src="${cropUrl}" class="max-h-24 w-full object-contain rounded bg-white border border-line-light"/>` : `<div class="text-[11px] text-zinc-400">超出首页右栏，可手动上传第 2 页对应切块</div>`}
+                        </div>`;
+                    }).join('') || `<div class="text-zinc-400">本卷无主观题</div>`}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div ondragover="event.preventDefault()" ondrop="event.preventDefault(); handleOMRBatchFiles(event.dataTransfer.files)" class="bg-panel-light dark:bg-panel-dark border-2 border-dashed border-line-light dark:border-line-dark rounded-lg py-20 text-center space-y-3">
+              <div class="font-semibold text-sm">拖拽多张答题卡扫描件 / 手机拍照图到此处（支持批量连扫）</div>
+              <div class="text-zinc-400 max-w-xl mx-auto leading-relaxed">全自动工业级扫卡流水线：四角定位黑块检测 → 3×3 透视投影纠偏 → 条形码/二维码自动识别考生号并匹配花名册 → 2B 铅笔涂卡灰度识别 → 主观题自动切块直通流水线网阅</div>
+              <div class="pt-2 flex items-center justify-center gap-2.5">
+                <button onclick="generateSimulatedBatchSheets()" class="px-4 py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">一键生成 3 张倾斜仿真答题卡实测</button>
+                <label class="px-4 py-2 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark cursor-pointer font-medium">
+                  选择本地多张扫描件
+                  <input type="file" accept="image/*" multiple onchange="handleOMRBatchFiles(this.files); this.value=''" class="hidden"/>
+                </label>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+      if (cur) setTimeout(() => { drawActiveOMRCanvas(); bindOMRCornerDrag(); }, 20);
+    }
+
+    function drawActiveOMRCanvas() {
+      const cvs = document.getElementById('omr-canvas');
+      const cur = omrBatch.queue.find(x => x.id === omrBatch.selectedId);
+      if (!cvs || !cur) return;
+      const src = omrBatch.viewMode === 'raw' ? cur.rawCanvas : cur.deskewCanvas;
+      if (!src) return;
+      cvs.width = src.width; cvs.height = src.height;
+      const ctx = cvs.getContext('2d');
+      ctx.drawImage(src, 0, 0);
+
+      if (omrBatch.viewMode === 'raw' && cur.corners) {
+        const pts = [cur.corners.tl, cur.corners.tr, cur.corners.br, cur.corners.bl];
+        ctx.strokeStyle = '#EF4444'; ctx.lineWidth = Math.max(3, cvs.width * 0.003);
+        ctx.beginPath();
+        pts.forEach((p, i) => { const x = p.x * cvs.width, y = p.y * cvs.height; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.closePath(); ctx.stroke();
+        const labels = ['TL', 'TR', 'BR', 'BL'];
+        pts.forEach((p, i) => {
+          const x = p.x * cvs.width, y = p.y * cvs.height;
+          ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.arc(x, y, Math.max(10, cvs.width * 0.01), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#FFF'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.fillText(labels[i], x, y + 4);
+        });
+      } else {
+        const r = omrBatch.omrROI;
+        ctx.strokeStyle = '#10B981'; ctx.lineWidth = 3;
+        ctx.strokeRect(r.x * cvs.width, r.y * cvs.height, r.w * cvs.width, r.h * cvs.height);
+        // Also highlight Barcode/QR scan zone in blue
+        ctx.strokeStyle = '#3B82F6'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+        ctx.strokeRect(cvs.width * 0.25, cvs.height * 0.04, cvs.width * 0.28, cvs.height * 0.28);
+        ctx.setLineDash([]);
+      }
+    }
+
+    function bindOMRCornerDrag() {
+      const cvs = document.getElementById('omr-canvas');
+      if (!cvs || cvs._boundDrag) return;
+      cvs._boundDrag = true;
+      const getNorm = (e) => {
+        const rect = cvs.getBoundingClientRect();
+        return { x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)) };
+      };
+      cvs.onmousedown = (e) => {
+        if (omrBatch.viewMode !== 'raw') return;
+        const cur = omrBatch.queue.find(x => x.id === omrBatch.selectedId);
+        if (!cur || !cur.corners) return;
+        const p = getNorm(e);
+        for (const k of ['tl', 'tr', 'br', 'bl']) {
+          if (Math.hypot(cur.corners[k].x - p.x, cur.corners[k].y - p.y) < 0.04) { omrBatch.draggingCorner = k; return; }
+        }
+      };
+      cvs.onmousemove = (e) => {
+        if (!omrBatch.draggingCorner) return;
+        const cur = omrBatch.queue.find(x => x.id === omrBatch.selectedId);
+        if (!cur) return;
+        cur.corners[omrBatch.draggingCorner] = getNorm(e);
+        drawActiveOMRCanvas();
+      };
+      window.addEventListener('mouseup', () => {
+        if (omrBatch.draggingCorner) { omrBatch.draggingCorner = null; reanalyzeCurrentOMR(true); }
+      });
+    }
+
+    async function reanalyzeCurrentOMR(keepCorners) {
+      const cur = omrBatch.queue.find(x => x.id === omrBatch.selectedId);
+      const paper = db.papers.find(p => p.id === omrBatch.paperId);
+      if (!cur || !paper) return;
+      await analyzeOMRItem(cur, paper, keepCorners);
+      renderOMRView(document.getElementById('content-area'));
+    }
+
+    function updateQueueStudent(id, field, val) {
+      const it = omrBatch.queue.find(x => x.id === id);
+      if (!it) return;
+      it[field] = val;
+      if (it.status !== 'submitted') it.status = it.studentName.trim() ? 'ready' : 'review';
+    }
+
+    function toggleQueueOMRAns(itemId, qid, opt, type) {
+      const it = omrBatch.queue.find(x => x.id === itemId);
+      const paper = db.papers.find(p => p.id === omrBatch.paperId);
+      if (!it || !paper) return;
+      const cur = it.detectedAnswers[qid] || '';
       if (type === 'multiple') {
         const set = new Set(cur.split(',').filter(Boolean));
         if (set.has(opt)) set.delete(opt); else set.add(opt);
-        omrState.detectedAnswers[qid] = Array.from(set).sort().join(',');
+        it.detectedAnswers[qid] = Array.from(set).sort().join(',');
       } else {
-        omrState.detectedAnswers[qid] = cur === opt ? '' : opt;
+        it.detectedAnswers[qid] = cur === opt ? '' : opt;
       }
+      // Recompute objective score live
+      let sc = 0;
+      paper.items.forEach((pit, idx) => { const q = resolvePaperQuestion(pit, idx); if (q && q.type !== 'short' && autoScoreQuestion(q, pit, it.detectedAnswers[String(q.id)])) sc += Number(pit.score || 0); });
+      it.objScore = Math.round(sc * 10) / 10;
       renderOMRView(document.getElementById('content-area'));
     }
 
-    async function uploadSingleSubjCrop(qid, file) {
-      if (!file) return;
-      try {
-        const up = await uploadMediaFile(file);
-        omrState.crops[qid] = up.url;
-        omrState.uploadedCrops[qid] = up.url;
-        renderOMRView(document.getElementById('content-area'));
-        toast('已绑定本题手写图');
-      } catch (err) { toast(err.message, true); }
+    async function uploadQueueSubjCrop(itemId, qid, file) {
+      const it = omrBatch.queue.find(x => x.id === itemId);
+      if (!it || !file) return;
+      const up = await uploadMediaFile(file);
+      it.crops[qid] = up.url; it.uploadedCrops[qid] = up.url;
+      renderOMRView(document.getElementById('content-area'));
+      toast('已替换本题手写切块');
     }
 
-    async function submitOMRAttempt() {
-      if (!omrState.studentName.trim()) return toast('请填写考生姓名', true);
-      toast('正在上传切块并自动核算客观分...');
-      try {
-        const scanImages = { ...omrState.uploadedCrops };
-        for (const [qid, url] of Object.entries(omrState.crops)) {
+    async function submitOMRBatchAll() {
+      const targets = omrBatch.queue.filter(x => x.status !== 'submitted' && x.studentName.trim());
+      if (!targets.length) return toast('没有可入库的就绪答卷', true);
+      toast(`正在批量上传 ${targets.length} 份扫卡与主观题切块...`);
+      let okN = 0;
+      for (const it of targets) {
+        const scanImages = { ...it.uploadedCrops };
+        for (const [qid, url] of Object.entries(it.crops)) {
           if (url && url.startsWith('data:')) {
             const up = await api('/api/media/upload', { method: 'POST', body: JSON.stringify({ dataUrl: url, filename: `crop_${qid}.jpg` }) });
             scanImages[qid] = up.url;
@@ -3349,21 +3797,22 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         const att = await api('/api/omr/submit', {
           method: 'POST',
           body: JSON.stringify({
-            paperId: omrState.paperId,
-            studentName: omrState.studentName.trim(),
-            studentNo: omrState.studentNo.trim(),
-            answers: omrState.detectedAnswers,
+            paperId: omrBatch.paperId,
+            studentName: it.studentName.trim(),
+            studentNo: it.studentNo.trim(),
+            answers: it.detectedAnswers,
             scanImages
           })
         });
         db.attempts.unshift(att);
-        selectedAttemptId = att.id;
-        syncBadges();
-        toast(`扫卡入库成功！客观题自动得分 ${att.objectiveScore} 分，已转入阅卷台`);
-        gradingTab = 'byQuestion';
-        byQuestionPaperId = omrState.paperId;
-        navigate('grading');
-      } catch (err) { toast(err.message, true); }
+        it.status = 'submitted';
+        okN++;
+      }
+      syncBadges();
+      toast(`批量入库完成（${okN}/${targets.length} 份），已转入按题流水线网阅！`);
+      gradingTab = 'byQuestion';
+      byQuestionPaperId = omrBatch.paperId;
+      navigate('grading');
     }
 
     // --- Boot ---
