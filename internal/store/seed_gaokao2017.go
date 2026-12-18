@@ -38,6 +38,7 @@ func ensureDefaultSchoolCrest() {
 func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	ensureDefaultSchoolCrest()
 	defaultSettings := model.Settings{
+		OrgType:          "school",
 		OrgName:          "中原大学",
 		SchoolShortName:  "中原大学",
 		SchoolLogo:       "/media/school_crest.svg",

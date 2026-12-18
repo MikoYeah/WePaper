@@ -71,11 +71,11 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block mb-1 text-zinc-500">考生姓名</label>
+            <label id="lbl-name" class="block mb-1 text-zinc-500">考生姓名</label>
             <input id="in-name" required placeholder="填写真实姓名" class="w-full px-3 py-2 rounded-md border border-[#E5E4DF] bg-[#F8F8F6] focus:outline-none focus:border-zinc-900" />
           </div>
           <div>
-            <label class="block mb-1 text-zinc-500">学号 / 考号</label>
+            <label id="lbl-no" class="block mb-1 text-zinc-500">学号 / 考号</label>
             <input id="in-no" required placeholder="用于断点续考" class="w-full font-mono px-3 py-2 rounded-md border border-[#E5E4DF] bg-[#F8F8F6] focus:outline-none focus:border-zinc-900" />
           </div>
         </div>
@@ -249,6 +249,11 @@
           if (data.schoolLogo) { logoEl.src = data.schoolLogo; logoEl.classList.remove('hidden'); }
           else logoEl.classList.add('hidden');
         }
+        const isEnt = data.orgType === 'enterprise';
+        const lblName = document.getElementById('lbl-name');
+        const lblNo = document.getElementById('lbl-no');
+        if (lblName) lblName.textContent = isEnt ? '员工 / 考生姓名' : '考生姓名';
+        if (lblNo) lblNo.textContent = isEnt ? '工号 / 考生编号' : '学号 / 考号';
         document.getElementById('entry-title').textContent = data.title;
         document.getElementById('entry-meta').textContent = `${data.questionCount} 题 · 满分 ${data.totalScore} 分 · ${data.duration} 分钟`;
         document.getElementById('entry-info').classList.remove('hidden');

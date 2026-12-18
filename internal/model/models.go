@@ -3,10 +3,12 @@ package model
 import "time"
 
 type Settings struct {
+	OrgType          string   `json:"orgType,omitempty"` // school | enterprise (default school)
 	OrgName          string   `json:"orgName"`
 	SchoolShortName  string   `json:"schoolShortName,omitempty"`
 	SchoolLogo       string   `json:"schoolLogo,omitempty"`
 	SchoolStages     []string `json:"schoolStages,omitempty"` // 小学 | 初中 | 高中 | 中职 | 高校 | 机构
+	Industry         string   `json:"industry,omitempty"`     // enterprise mode industry
 	Campuses         []string `json:"campuses,omitempty"`
 	DefaultHeader    string   `json:"defaultHeader"`
 	DefaultFooter    string `json:"defaultFooter"`

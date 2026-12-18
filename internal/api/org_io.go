@@ -62,11 +62,16 @@ func (s *Server) handleDeleteClassroom(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleExportClassroomsCSV(w http.ResponseWriter, r *http.Request) {
 	list, _ := s.store.ListClassrooms(r.Context())
+	st, _ := s.store.GetSettings(r.Context())
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="wepaper_classrooms.csv"`)
 	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"教室名称", "所属校区", "所属楼栋", "总座位数", "每行座位数"})
+	if st.OrgType == "enterprise" {
+		_ = cw.Write([]string{"培训室/考场名称", "所属职场", "楼宇/位置", "总座位数", "每行座位数"})
+	} else {
+		_ = cw.Write([]string{"教室名称", "所属校区", "所属楼栋", "总座位数", "每行座位数"})
+	}
 	for _, cr := range list {
 		_ = cw.Write([]string{cr.Name, cr.Campus, cr.Building, strconv.Itoa(cr.Capacity), strconv.Itoa(cr.SeatsPerRow)})
 	}
@@ -78,6 +83,7 @@ func (s *Server) handleExportClassroomsCSV(w http.ResponseWriter, r *http.Reques
 func (s *Server) handleExportStudentsCSV(w http.ResponseWriter, r *http.Request) {
 	classID, _ := strconv.ParseInt(r.URL.Query().Get("classId"), 10, 64)
 	classes, _ := s.store.ListClasses(r.Context())
+	stCfg, _ := s.store.GetSettings(r.Context())
 	cMap := map[int64]model.ClassGroup{}
 	for _, c := range classes {
 		cMap[c.ID] = c
@@ -87,7 +93,11 @@ func (s *Server) handleExportStudentsCSV(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Content-Disposition", `attachment; filename="wepaper_students.csv"`)
 	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"准考证号/学号", "姓名", "性别", "所属校区", "院系/年级", "班级"})
+	if stCfg.OrgType == "enterprise" {
+		_ = cw.Write([]string{"工号/考生编号", "姓名", "性别", "所属职场", "部门", "团队/培训班"})
+	} else {
+		_ = cw.Write([]string{"准考证号/学号", "姓名", "性别", "所属校区", "院系/年级", "班级"})
+	}
 	for _, st := range list {
 		c := cMap[st.ClassID]
 		_ = cw.Write([]string{st.StudentNo, st.Name, st.Gender, c.Campus, c.Grade, c.Name})
