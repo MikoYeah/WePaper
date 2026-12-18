@@ -14,7 +14,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/01-print-studio-dark.jpg" alt="WePaper 印刷级 8K 双栏排版中心（深色模式）" width="100%" />
+  <img src="docs/screenshots/01-print-studio-dark.png" alt="WePaper 印刷级 8K 双栏排版中心（深色模式）" width="100%" />
 </p>
 
 ---
@@ -28,7 +28,7 @@
 - **全格式录题**：支持完整 **KaTeX** 数学/化学公式、SVG/图片插图、英语听力音频、`.docx` / `.txt` / `.json` 真题导入及 OpenAI 兼容视觉模型拍照识题（OCR）。
 
 <p align="center">
-  <img src="docs/screenshots/02-paper-builder.jpg" alt="所见即所得 8K 真实卷面组卷编辑器" width="100%" />
+  <img src="docs/screenshots/02-paper-builder.png" alt="所见即所得 8K 真实卷面组卷编辑器" width="100%" />
 </p>
 
 ### 2. 配套标准网阅纸质答题卡 & 工业级批量 OMR 扫卡
@@ -36,7 +36,7 @@
 - **批量 OMR 扫卡与网阅**：纯浏览器端四角定位自动透视纠偏（Homography Deskew）、条码/二维码自动识别考生号与花名册匹配、客观题自动读卡判分、主观题按框自动切图入库进入网阅队列。
 
 <p align="center">
-  <img src="docs/screenshots/03-answer-sheet.jpg" alt="标准网阅纸质答题卡生成与打印" width="100%" />
+  <img src="docs/screenshots/03-answer-sheet.png" alt="标准网阅纸质答题卡生成与打印" width="100%" />
 </p>
 
 ### 3. 纯净在线考场 & 教室座位实时监考
@@ -47,11 +47,11 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/04-online-exam.jpg" alt="纯净在线考场（考生端）" width="100%" />
+      <img src="docs/screenshots/04-online-exam.png" alt="纯净在线考场（考生端）" width="100%" />
       <p align="center"><sub>纯净在线考场（KaTeX 公式 · 溯源水印 · 断点续考）</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/05-classroom-proctor.jpg" alt="教室座位实时监考看板" width="100%" />
+      <img src="docs/screenshots/05-classroom-proctor.png" alt="教室座位实时监考看板" width="100%" />
       <p align="center"><sub>教室座位实时监考看板（实时切屏告警 · 全员广播 · 缺考追踪）</sub></p>
     </td>
   </tr>
@@ -64,15 +64,19 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/06-grading-workspace.jpg" alt="分屏阅卷台与客观题明细条" width="100%" />
+      <img src="docs/screenshots/06-grading-workspace.png" alt="分屏阅卷台与客观题明细条" width="100%" />
       <p align="center"><sub>分屏阅卷与成绩（客观题明细 · 快捷打分 · 流水阅卷）</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/07-org-management.jpg" alt="多校区教务与组织花名册" width="100%" />
-      <p align="center"><sub>多校区组织管理、花名册批量导入导出与多角色 RBAC</sub></p>
+      <img src="docs/screenshots/07-analytics.png" alt="成绩统计与高频错题学情诊断" width="100%" />
+      <p align="center"><sub>学情诊断（分数段分布 · 小题得分率 · 一键导出高频错题本）</sub></p>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/screenshots/08-org-management.png" alt="多校区教务与组织花名册" width="100%" />
+</p>
 
 ---
 
