@@ -69,11 +69,6 @@
 
     .paper-double .paper-body-columns { column-count: 2; column-gap: 64px; column-rule: 1px dashed #CBD5E1; flex: 1; }
     .paper-single .paper-body-columns { column-count: 1; flex: 1; }
-    .paper-double::after {
-      content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 12px; transform: translateX(-50%);
-      background: linear-gradient(to right, transparent, rgba(0,0,0,0.035) 48%, rgba(0,0,0,0.07) 50%, rgba(0,0,0,0.025) 52%, transparent);
-      pointer-events: none;
-    }
     .question-block { break-inside: avoid; page-break-inside: avoid; }
     .canvas-q-block { position: relative; border-radius: 3px; transition: background-color 0.12s, box-shadow 0.12s; }
     .canvas-q-block:hover { background: rgba(37, 99, 235, 0.045); box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.28); }
@@ -677,7 +672,7 @@
         return q ? { questionId: q.id, section: SEC_DEFAULTS[q.type]||'试题', score: q.type==='short'?20:5, blankLines: q.type==='short'?5:0 } : null;
       }).filter(Boolean).sort((a,b)=>(TYPE_ORDER[getQuestionById(a.questionId)?.type]||9)-(TYPE_ORDER[getQuestionById(b.questionId)?.type]||9));
       questionBasket.clear(); syncBasketBar();
-      editingPaper = { id: null, title: '未命名试卷', subtitle: db.settings.defaultHeader, status: 'draft', duration: db.settings.defaultDuration||120, layout: { pageSize: db.settings.defaultPageSize||'8K', mode: 'student', showSeal: true, showScoreTable: true, showFooter: true, showNotice: true, secretMark: db.settings.defaultSecret||'', fontSize: '13px', lineHeight: '1.75', marginMm: db.settings.defaultMarginMm||18, answerStyle: 'none' }, items };
+      editingPaper = { id: null, title: '未命名试卷', subtitle: db.settings.defaultHeader, status: 'draft', duration: db.settings.defaultDuration||120, layout: { pageSize: db.settings.defaultPageSize||'8K', mode: 'student', showSeal: true, showScoreTable: true, showFooter: true, showNotice: true, secretMark: db.settings.defaultSecret||'', fontSize: '13px', lineHeight: '1.75', marginMm: db.settings.defaultMarginMm||18, answerStyle: 'blank' }, items };
       currentView = 'papers'; navigate('papers');
     }
 
@@ -1211,7 +1206,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       const src = editId ? db.papers.find(x => x.id === editId) : null;
       editingPaper = src ? JSON.parse(JSON.stringify(src)) : {
         id: null, title: '未命名试卷', subtitle: db.settings.defaultHeader || '2026–2027 学年第一学期（闭卷）', status: 'draft', duration: db.settings.defaultDuration || 120,
-        layout: { pageSize: db.settings.defaultPageSize || '8K', mode: 'student', showSeal: true, showScoreTable: true, showFooter: true, showNotice: true, secretMark: db.settings.defaultSecret || '', fontSize: '13px', lineHeight: '1.75', marginMm: db.settings.defaultMarginMm || 18, answerStyle: 'none' },
+        layout: { pageSize: db.settings.defaultPageSize || '8K', mode: 'student', showSeal: true, showScoreTable: true, showFooter: true, showNotice: true, secretMark: db.settings.defaultSecret || '', fontSize: '13px', lineHeight: '1.75', marginMm: db.settings.defaultMarginMm || 18, answerStyle: 'blank' },
         items: []
       };
       const fmt = PAPER_FORMATS[editingPaper.layout?.pageSize] || PAPER_FORMATS['8K'];
@@ -1267,11 +1262,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
               ? `<div class="mt-1 pl-4 text-[0.94em] flex gap-6">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>`
               : `<div class="mt-1 pl-4 grid grid-cols-2 gap-x-6 gap-y-0.5 text-[0.94em]">${q.options.map((o,i)=>`<div><strong>${String.fromCharCode(65+i)}.</strong> ${formatMath(o)}</div>`).join('')}</div>`) : '';
             let blanks = '';
-            if (!isTeacher && it.blankLines > 0 && l.answerStyle && l.answerStyle !== 'none') {
-              const h = it.blankLines * 24;
-              if (l.answerStyle === 'blank') blanks = `<div style="height:${h}px"></div>`;
-              else if (l.answerStyle === 'grid') blanks = `<div class="mt-2.5 answer-grid w-full" style="height:${h}px"></div>`;
+            if (!isTeacher && it.blankLines > 0 && l.answerStyle !== 'none') {
+              const h = it.blankLines * 28;
+              if (l.answerStyle === 'grid') blanks = `<div class="mt-2.5 answer-grid w-full" style="height:${h}px"></div>`;
               else if (l.answerStyle === 'lines') blanks = `<div class="mt-2.5 space-y-5">${Array(it.blankLines).fill('<div class="border-b border-zinc-300 w-full"></div>').join('')}</div>`;
+              else blanks = `<div style="height:${h}px"></div>`;
             }
             const ans = isTeacher ? `<div class="mt-1.5 px-2.5 py-1.5 bg-[#FDF5F4] border-l-2 border-[#C23B2B] text-[0.9em]"><div><strong class="text-[#C23B2B]">答案：</strong>${formatMath(q.answer)}</div><div><strong class="text-[#C23B2B]">解析：</strong>${formatMath(q.analysis||'略')}</div></div>` : '';
             return `
@@ -1396,7 +1391,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div><div class="text-[11px] text-zinc-500 mb-1">密级标</div><select onchange="editingPaper.layout.secretMark=this.value; renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="" ${!l.secretMark?'selected':''}>无</option><option value="绝密★启用前" ${l.secretMark==='绝密★启用前'?'selected':''}>绝密★启用前</option><option value="内部资料·注意保存" ${l.secretMark==='内部资料·注意保存'?'selected':''}>内部资料</option></select></div>
-                    <div><div class="text-[11px] text-zinc-500 mb-1">答题区</div><select onchange="editingPaper.layout.answerStyle=this.value; renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="none" ${(!l.answerStyle||l.answerStyle==='none')?'selected':''}>无（配答题卡）</option><option value="blank" ${l.answerStyle==='blank'?'selected':''}>纯留白（理科直答）</option><option value="lines" ${l.answerStyle==='lines'?'selected':''}>横线（文科/英语）</option><option value="grid" ${l.answerStyle==='grid'?'selected':''}>方格（作文）</option></select></div>
+                    <div><div class="text-[11px] text-zinc-500 mb-1">答题区</div><select onchange="editingPaper.layout.answerStyle=this.value; renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="blank" ${(!l.answerStyle||l.answerStyle==='blank')?'selected':''}>纯留白（标准卷面）</option><option value="none" ${l.answerStyle==='none'?'selected':''}>紧凑（配答题卡）</option><option value="lines" ${l.answerStyle==='lines'?'selected':''}>横线</option><option value="grid" ${l.answerStyle==='grid'?'selected':''}>方格（作文）</option></select></div>
                   </div>
                   <div class="space-y-1.5 pt-2 border-t border-line-light dark:border-line-dark">
                     <label class="flex items-center justify-between cursor-pointer"><span>左侧装订密封线</span><input type="checkbox" ${l.showSeal?'checked':''} onchange="editingPaper.layout.showSeal=this.checked; renderPaperBuilderStudio(document.getElementById('content-area'))" class="accent-zinc-900 dark:accent-zinc-100"/></label>
@@ -1703,7 +1698,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div><div class="text-[11px] text-zinc-500 mb-1">密级标</div><select onchange="setPrintOpt(${paper.id},'secretMark',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="" ${!l.secretMark?'selected':''}>无</option><option value="绝密★启用前" ${l.secretMark==='绝密★启用前'?'selected':''}>绝密★启用前</option><option value="内部资料·注意保存" ${l.secretMark==='内部资料·注意保存'?'selected':''}>内部资料</option></select></div>
-                <div><div class="text-[11px] text-zinc-500 mb-1">答题区</div><select onchange="setPrintOpt(${paper.id},'answerStyle',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="none" ${(!l.answerStyle||l.answerStyle==='none')?'selected':''}>无（配答题卡）</option><option value="blank" ${l.answerStyle==='blank'?'selected':''}>纯留白（理科直答）</option><option value="lines" ${l.answerStyle==='lines'?'selected':''}>横线（文科/英语）</option><option value="grid" ${l.answerStyle==='grid'?'selected':''}>方格（作文）</option></select></div>
+                <div><div class="text-[11px] text-zinc-500 mb-1">答题区</div><select onchange="setPrintOpt(${paper.id},'answerStyle',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="blank" ${(!l.answerStyle||l.answerStyle==='blank')?'selected':''}>纯留白（标准卷面）</option><option value="none" ${l.answerStyle==='none'?'selected':''}>紧凑（配答题卡）</option><option value="lines" ${l.answerStyle==='lines'?'selected':''}>横线</option><option value="grid" ${l.answerStyle==='grid'?'selected':''}>方格（作文）</option></select></div>
               </div>
             </div>
             <div class="space-y-1.5 pt-2.5 border-t border-line-light dark:border-line-dark">
@@ -1765,11 +1760,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         const n = qNum++;
         const opts = (q.options||[]).length ? (q.type==='true_false' ? `<div class="mt-1 pl-4 text-[0.94em] flex gap-6">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>` : `<div class="mt-1 pl-4 grid grid-cols-2 gap-x-6 gap-y-0.5 text-[0.94em]">${q.options.map((o,i)=>`<div><strong>${String.fromCharCode(65+i)}.</strong> ${formatMath(o)}</div>`).join('')}</div>`) : '';
         let blanks = '';
-        if (!isTeacher && it.blankLines > 0 && l.answerStyle && l.answerStyle !== 'none') {
-          const h = it.blankLines * 24;
-          if (l.answerStyle === 'blank') blanks = `<div style="height:${h}px"></div>`;
-          else if (l.answerStyle === 'grid') blanks = `<div class="mt-2.5 answer-grid w-full" style="height:${h}px"></div>`;
+        if (!isTeacher && it.blankLines > 0 && l.answerStyle !== 'none') {
+          const h = it.blankLines * 28;
+          if (l.answerStyle === 'grid') blanks = `<div class="mt-2.5 answer-grid w-full" style="height:${h}px"></div>`;
           else if (l.answerStyle === 'lines') blanks = `<div class="mt-2.5 space-y-5">${Array(it.blankLines).fill('<div class="border-b border-zinc-300 w-full"></div>').join('')}</div>`;
+          else blanks = `<div style="height:${h}px"></div>`;
         }
         const ans = isTeacher ? `<div class="mt-1.5 px-2.5 py-1.5 bg-[#FDF5F4] border-l-2 border-[#B93829] text-[0.9em]"><div><strong class="text-[#B93829]">答案：</strong>${formatMath(q.answer)}</div><div><strong class="text-[#B93829]">解析：</strong>${formatMath(q.analysis||'略')}</div></div>` : '';
         return `<div class="question-block mb-3.5" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div><strong>${n}.</strong>（${it.score}分）${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`;

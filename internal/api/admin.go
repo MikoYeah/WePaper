@@ -401,7 +401,7 @@ func (s *Server) handleImportPaperCommit(w http.ResponseWriter, r *http.Request)
 		Duration: body.Duration,
 		Layout: model.PaperLayout{
 			PageSize: body.PageSize, Mode: "student", ShowSeal: true, ShowScoreTable: true, ShowFooter: true, ShowNotice: true,
-			SecretMark: settings.DefaultSecret, FontSize: "13px", LineHeight: "1.75", MarginMm: 18, AnswerStyle: "none",
+			SecretMark: settings.DefaultSecret, FontSize: "13px", LineHeight: "1.75", MarginMm: 18, AnswerStyle: "blank",
 		},
 		Items: paperItems,
 	}
