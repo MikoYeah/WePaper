@@ -58,11 +58,12 @@ type PaperLayout struct {
 }
 
 type PaperItem struct {
-	QuestionID int64     `json:"questionId"`
-	Section    string    `json:"section"`
-	Score      float64   `json:"score"`
-	BlankLines int       `json:"blankLines"`
-	Inline     *Question `json:"inline,omitempty"` // Paper-local override or paper-only question
+	QuestionID  int64     `json:"questionId"`
+	Section     string    `json:"section"`
+	Score       float64   `json:"score"`
+	BlankLines  int       `json:"blankLines"`
+	AnswerStyle string    `json:"answerStyle,omitempty"` // "" (inherit) | none | blank | lines | grid
+	Inline      *Question `json:"inline,omitempty"`      // Paper-local override or paper-only question
 }
 
 // ResolveQuestion returns the effective Question for a PaperItem (local Inline takes precedence over bank).

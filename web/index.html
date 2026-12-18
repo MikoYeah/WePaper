@@ -81,6 +81,25 @@
     .paper-hdr-title { font-size: 22px; font-weight: 700; line-height: 1.35; letter-spacing: 0.14em; margin-top: 6px; }
     .paper-notice { font-size: 12px; line-height: 1.75; margin-bottom: 6px; text-align: left; }
     .paper-sheet-page { break-after: page; page-break-after: always; }
+    /* Physical Answer Sheet (答题卡) OMR & Box Styles */
+    .as-corner { position: absolute; width: 13px; height: 13px; background: #111111; pointer-events: none; }
+    .as-corner-tl { top: 14px; left: 14px; }
+    .as-corner-tr { top: 14px; right: 14px; }
+    .as-corner-bl { bottom: 14px; left: 14px; }
+    .as-corner-br { bottom: 14px; right: 14px; }
+    .as-box { border: 1.5px solid #111111; padding: 8px 10px; margin-bottom: 10px; background: #FFFFFF; }
+    .as-box-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #111111; display: flex; justify-content: space-between; align-items: center; }
+    .as-omr-wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; }
+    .as-omr-group { border: 1px solid #CBD5E1; padding: 5px 6px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+    .as-omr-row { display: flex; align-items: center; gap: 4px; line-height: 1.65; }
+    .as-omr-num { width: 20px; text-align: right; color: #111111; font-weight: 600; margin-right: 2px; }
+    .as-bubble { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 12px; border: 1px solid #111111; font-size: 9px; line-height: 1; color: #111111; }
+    .as-en-line { height: 26px; border-bottom: 1px solid #334155; width: 100%; }
+    .as-essay-grid { width: 100%; }
+    .as-essay-row { display: grid; grid-template-columns: repeat(20, 1fr); border-left: 1px solid #475569; border-top: 1px solid #475569; margin-bottom: 4px; position: relative; }
+    .as-essay-cell { aspect-ratio: 1 / 1; border-right: 1px solid #475569; border-bottom: 1px solid #475569; }
+    .as-essay-mark { position: absolute; right: 2px; bottom: -1px; font-size: 8.5px; color: #64748B; background: rgba(255,255,255,0.92); padding: 0 2px; font-family: sans-serif; }
+    .as-warn { font-size: 9.5px; color: #52525B; text-align: center; border-top: 1px dashed #CBD5E1; padding-top: 3px; margin-top: 6px; font-family: sans-serif; }
     .paper-sheet-page:last-child { break-after: auto; page-break-after: auto; }
     .question-block { break-inside: avoid; page-break-inside: avoid; }
     .canvas-q-block { position: relative; border-radius: 3px; transition: background-color 0.12s, box-shadow 0.12s; }
@@ -108,7 +127,7 @@
     .dark .drag-over { border-color: #E4E4E7 !important; background-color: rgba(255,255,255,0.04) !important; }
 
     @media print {
-      body { background: #fff !important; }
+      body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       aside, header, .no-print, #toast, #modal-backdrop, #cmd-backdrop, #basket-bar, #login-gate { display: none !important; }
       #main-shell { display: block !important; margin: 0 !important; padding: 0 !important; }
       #content-area { padding: 0 !important; max-width: none !important; }
@@ -256,6 +275,8 @@
     let currentView = 'dashboard';
     let printPaperId = 1;
     let printZoom = 0.58;
+    let printDocType = 'paper'; // 'paper' | 'answerSheet'
+    let answerSheetCfg = { showExamNoGrid: false, essayChars: 800, englishLines: 14, showBorderWarn: true };
     let showTypstDrawer = false;
     let cachedTypstSource = '';
     let abVariant = 'normal';
@@ -1230,10 +1251,10 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
     }
 
     // --- True Multi-Sheet Physical Paginator (Fixed 8K / A3 / B4 / A4 / 16K sheets) ---
-    function paginateIntoSheets(blocks, paper, fmt, editable) {
+    function paginateIntoSheets(blocks, paper, fmt, editable, isAnswerSheet = false) {
       const l = paper.layout;
       const padPx = Math.round((l.marginMm || 18) * 2.7);
-      const padLeft = l.showSeal ? padPx + 52 : padPx;
+      const padLeft = (!isAnswerSheet && l.showSeal) ? padPx + 52 : padPx;
       const sheetW = Math.round(fmt.widthMm * 3.7795);
       const sheetH = Math.round(fmt.heightMm * 3.7795);
       const colsPerSheet = fmt.cols;
@@ -1274,7 +1295,9 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       // Ensure even number of columns on double-column sheets (each physical sheet has 2 sides)
       if (colsPerSheet === 2 && pages.length % 2 === 1) pages.push([]);
       const totalPages = pages.length;
-      const sealHtml = l.showSeal ? `<div class="seal-line-container"><div class="seal-line-text">学校：＿＿＿＿＿＿ 班级：＿＿＿＿ 姓名：＿＿＿＿ 考号：＿＿＿＿＿＿ &nbsp; ┄┄ 装 ┄┄ 订 ┄┄ 线 ┄┄ 内 ┄┄ 不 ┄┄ 要 ┄┄ 答 ┄┄ 题 ┄┄</div></div>` : '';
+      const sealHtml = (!isAnswerSheet && l.showSeal) ? `<div class="seal-line-container"><div class="seal-line-text">学校：＿＿＿＿＿＿ 班级：＿＿＿＿ 姓名：＿＿＿＿ 考号：＿＿＿＿＿＿ &nbsp; ┄┄ 装 ┄┄ 订 ┄┄ 线 ┄┄ 内 ┄┄ 不 ┄┄ 要 ┄┄ 答 ┄┄ 题 ┄┄</div></div>` : '';
+      const cornersHtml = isAnswerSheet ? `<div class="as-corner as-corner-tl"></div><div class="as-corner as-corner-tr"></div><div class="as-corner as-corner-bl"></div><div class="as-corner as-corner-br"></div>` : '';
+      const docLabel = isAnswerSheet ? '答题卡' : '试题';
 
       const sheets = [];
       for (let s = 0; s < pages.length; s += colsPerSheet) {
@@ -1283,10 +1306,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           ? `<div class="paper-cols-2"><div class="paper-col">${pages[s].join('')}</div><div class="paper-col">${(pages[s+1]||[]).join('')}</div></div>`
           : `<div class="paper-cols-1"><div class="paper-col">${pages[s].join('')}</div></div>`;
         const footerHtml = l.showFooter ? (colsPerSheet === 2
-          ? `<div class="pt-3 grid grid-cols-2 gap-16 text-center text-[11px] font-serif text-zinc-600 shrink-0"><div>${escapeHtml(paper.title)}试题第 ${p1} 页（共 ${totalPages} 页）</div><div>${escapeHtml(paper.title)}试题第 ${p2} 页（共 ${totalPages} 页）</div></div>`
-          : `<div class="pt-3 text-center text-[11px] font-serif text-zinc-600 shrink-0">${escapeHtml(paper.title)}试题第 ${p1} 页（共 ${totalPages} 页）</div>`) : '';
+          ? `<div class="pt-3 grid grid-cols-2 gap-16 text-center text-[11px] font-serif text-zinc-600 shrink-0"><div>${escapeHtml(paper.title)}${docLabel}第 ${p1} 页（共 ${totalPages} 页）</div><div>${escapeHtml(paper.title)}${docLabel}第 ${p2} 页（共 ${totalPages} 页）</div></div>`
+          : `<div class="pt-3 text-center text-[11px] font-serif text-zinc-600 shrink-0">${escapeHtml(paper.title)}${docLabel}第 ${p1} 页（共 ${totalPages} 页）</div>`) : '';
         sheets.push(`
           <div style="padding: ${padPx}px ${padPx}px ${padPx}px ${padLeft}px;" class="paper-sheet paper-sheet-page ${fmt.cls} shrink-0 font-serif">
+            ${cornersHtml}
             ${sealHtml}
             ${colsHtml}
             ${footerHtml}
@@ -1300,6 +1324,199 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         pageCount: totalPages,
         totalHeightPx: sheets.length * sheetH + (sheets.length - 1) * 28
       };
+    }
+
+    function resolveEffectiveAnswerStyle(it, q, layout, forAnswerSheet) {
+      if (it.answerStyle) return it.answerStyle;
+      if (forAnswerSheet) {
+        const hint = `${it.section || ''} ${q.content || ''} ${(q.tags || []).join(' ')}`;
+        if (q.type === 'short' && /写作|作文|不少于\s*800|自拟标题/.test(hint)) return 'grid';
+        if (q.type === 'short' && /书面表达|词数\s*100|假定你是|Dear\b|写一封信|邮件/.test(hint)) return 'lines';
+        return 'blank';
+      }
+      return layout.answerStyle || 'blank';
+    }
+
+    // --- Printable Physical Answer Sheet (配套纸质答题卡) Block Builder ---
+    function buildAnswerSheetBlocks(paper, fmt) {
+      const cfg = answerSheetCfg;
+      let items = [...paper.items]; if (abVariant === 'B') items.reverse();
+      const blocks = [];
+
+      // 1. Answer Sheet Header (Title + Candidate Info + Barcode + OMR Notice)
+      const examNoGridHtml = cfg.showExamNoGrid ? `
+        <div style="margin-top:6px;border:1px solid #111;padding:4px 6px;font-family:monospace;font-size:9px">
+          <div style="text-align:center;font-family:sans-serif;font-size:10px;font-weight:600;margin-bottom:3px">准考证号填涂区</div>
+          <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px;text-align:center">
+            ${Array.from({length:10}).map(() => `
+              <div>
+                <div style="height:14px;border:1px solid #111;margin-bottom:2px"></div>
+                ${Array.from({length:10}).map((_,d)=>`<div style="border:1px solid #64748B;height:11px;line-height:10px;margin-bottom:1px;font-size:8px">${d}</div>`).join('')}
+              </div>
+            `).join('')}
+          </div>
+        </div>` : '';
+
+      blocks.push({
+        html: `
+          <div style="margin-bottom:10px">
+            <div class="text-center" style="margin-bottom:8px">
+              <div class="paper-hdr-sub font-sans text-zinc-950">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div>
+              <div class="paper-hdr-title font-serif text-zinc-950">${escapeHtml(paper.title)} 答题卡${abVariant==='B'?'（B 卷）':''}</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-bottom:8px;font-family:sans-serif;font-size:11px">
+              <div style="border:1.5px solid #111;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px">
+                <div>姓　　名 <span style="display:inline-block;width:68%;border-bottom:1px solid #111"></span></div>
+                <div style="display:flex;align-items:center;gap:4px">
+                  <span>准考证号</span>
+                  <span style="display:inline-grid;grid-template-columns:repeat(10,1fr);flex:1;border-left:1px solid #111;border-top:1px solid #111">
+                    ${Array(10).fill('<span style="height:18px;border-right:1px solid #111;border-bottom:1px solid #111"></span>').join('')}
+                  </span>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:8px">
+                  <span>考场号 <span style="display:inline-block;width:48px;border-bottom:1px solid #111"></span></span>
+                  <span>座位号 <span style="display:inline-block;width:48px;border-bottom:1px solid #111"></span></span>
+                </div>
+                <div style="font-size:10px;color:#334155;display:flex;align-items:center;gap:6px;padding-top:2px;border-top:1px dashed #CBD5E1">
+                  <span>缺考标记</span><span class="as-bubble" style="width:18px;height:11px"></span><span style="color:#64748B">（缺考考生由监考员填涂）</span>
+                </div>
+              </div>
+              <div style="border:1.5px dashed #475569;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#475569">
+                <div style="font-weight:700;font-size:12px;color:#111;margin-bottom:3px">贴 条 形 码 区</div>
+                <div style="font-size:10px;line-height:1.5">正面朝上，切勿贴出虚线方框</div>
+              </div>
+            </div>
+            ${examNoGridHtml}
+            <div style="border:1px solid #111;padding:6px 8px;font-size:10.5px;line-height:1.55;font-family:sans-serif;margin-top:6px">
+              <div style="font-weight:700;margin-bottom:2px">注意事项</div>
+              <div>1. 答题前，考生先将自己的姓名、准考证号填写清楚，并认真核准条形码上的准考证号、姓名及科目。</div>
+              <div>2. 选择题必须使用 2B 铅笔填涂，正确填涂样例：<span style="display:inline-block;width:16px;height:9px;background:#111;vertical-align:middle"></span>；非选择题必须使用 0.5 毫米黑色字迹签字笔作答，字迹工整。</div>
+              <div>3. 请按题号顺序在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效；在草稿纸、试题卷上答题无效。</div>
+            </div>
+          </div>`
+      });
+
+      // Resolve all numbered items
+      const numbered = [];
+      let qNum = 1;
+      items.forEach((it, idx) => {
+        const q = resolvePaperQuestion(it, idx);
+        if (q) numbered.push({ n: qNum++, it, q });
+      });
+
+      // 2. Objective OMR Bubble Area (5 questions per vertical group)
+      const objItems = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
+      if (objItems.length) {
+        const groups = [];
+        for (let i = 0; i < objItems.length; i += 5) {
+          const slice = objItems.slice(i, i + 5);
+          const rows = slice.map(({ n, q }) => {
+            const opts = q.type === 'true_false'
+              ? ['T', 'F']
+              : Array.from({ length: Math.max(4, (q.options || []).length) }).map((_, k) => String.fromCharCode(65 + k));
+            return `<div class="as-omr-row"><span class="as-omr-num">${String(n).padStart(2, '0')}</span>${opts.map(c => `<span class="as-bubble">${c}</span>`).join('')}</div>`;
+          }).join('');
+          groups.push(`<div class="as-omr-group">${rows}</div>`);
+        }
+        blocks.push({
+          html: `
+            <div class="as-box">
+              <div class="as-box-title">
+                <span>一、选择题（请用 2B 铅笔填涂，共 ${objItems.length} 小题）</span>
+                <span style="font-size:10px;font-weight:400;color:#52525B">正确填涂 ■</span>
+              </div>
+              <div class="as-omr-wrap">${groups.join('')}</div>
+            </div>`
+        });
+      }
+
+      // 3. Non-Choice / Subjective Areas
+      const nonObj = numbered.filter(x => x.q.type === 'fill' || x.q.type === 'short');
+      if (nonObj.length) {
+        blocks.push({
+          keepWithNext: true,
+          html: `<div style="font-size:12px;font-weight:700;margin:6px 0 6px;font-family:sans-serif;color:#111">非选择题（请用 0.5 毫米黑色签字笔在各题目的答题区域内作答）</div>`
+        });
+      }
+
+      // Group consecutive fill questions into clean boxes, and render each short question in its own black box
+      let i = 0;
+      const warnHtml = cfg.showBorderWarn ? `<div class="as-warn">请在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效</div>` : '';
+      while (i < nonObj.length) {
+        if (nonObj[i].q.type === 'fill') {
+          const fillGroup = [];
+          const secName = nonObj[i].it.section;
+          while (i < nonObj.length && nonObj[i].q.type === 'fill' && nonObj[i].it.section === secName) {
+            fillGroup.push(nonObj[i]);
+            i++;
+          }
+          const rowsHtml = fillGroup.map(({ n, q }) => {
+            const blanksCount = Math.max(1, (q.content.match(/_{2,}/g) || []).length);
+            const lines = Array.from({ length: blanksCount }).map(() => `<span style="display:inline-block;flex:1;min-width:110px;border-bottom:1px solid #111;height:20px"></span>`).join('<span style="width:14px"></span>');
+            return `<div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:10px;font-size:12px"><span style="font-weight:700;min-width:24px">${n}.</span>${lines}</div>`;
+          }).join('');
+          blocks.push({
+            html: `
+              <div class="as-box">
+                <div class="as-box-title"><span>${escapeHtml(secName || '填空题')}</span></div>
+                <div style="padding-top:4px">${rowsHtml}</div>
+                ${warnHtml}
+              </div>`
+          });
+        } else {
+          const { n, it, q } = nonObj[i++];
+          const style = resolveEffectiveAnswerStyle(it, q, paper.layout, true);
+          if (style === 'grid') {
+            // Chinese Composition Standard Grid (20 chars/row, split into 200-char chunks so it paginates cleanly!)
+            const totalChars = cfg.essayChars || 800;
+            const totalRows = Math.ceil(totalChars / 20);
+            const chunkRows = 10; // 200 chars per chunk
+            for (let r0 = 0; r0 < totalRows; r0 += chunkRows) {
+              const rEnd = Math.min(totalRows, r0 + chunkRows);
+              const isFirst = r0 === 0;
+              const isLast = rEnd >= totalRows;
+              let rowsHtml = '';
+              for (let r = r0; r < rEnd; r++) {
+                const charCount = (r + 1) * 20;
+                const mark = (charCount % 200 === 0) ? `<span class="as-essay-mark">${charCount}字</span>` : '';
+                rowsHtml += `<div class="as-essay-row">${Array(20).fill('<div class="as-essay-cell"></div>').join('')}${mark}</div>`;
+              }
+              blocks.push({
+                html: `
+                  <div class="as-box" style="margin-bottom:${isLast ? 10 : 6}px">
+                    ${isFirst ? `<div class="as-box-title"><span>${n}. 作文（${it.score} 分 · 标准方格稿纸 ${totalChars} 字）</span><span style="font-size:10px;font-weight:400;color:#52525B">题目自拟</span></div>` : `<div style="font-size:10px;color:#64748B;margin-bottom:4px;font-family:sans-serif">（续第 ${n} 题作文）</div>`}
+                    <div class="as-essay-grid">${rowsHtml}</div>
+                    ${isLast ? warnHtml : ''}
+                  </div>`
+              });
+            }
+          } else if (style === 'lines') {
+            // English Writing Parallel Lines
+            const lineCount = Math.max(it.blankLines || 0, cfg.englishLines || 14);
+            const linesHtml = Array.from({ length: lineCount }).map(() => `<div class="as-en-line"></div>`).join('');
+            blocks.push({
+              html: `
+                <div class="as-box">
+                  <div class="as-box-title"><span>${n}. 书面表达（${it.score} 分）</span><span style="font-size:10px;font-weight:400;color:#52525B">共 ${lineCount} 行</span></div>
+                  <div style="padding:2px 4px 6px">${linesHtml}</div>
+                  ${warnHtml}
+                </div>`
+            });
+          } else {
+            // Standard Blank Black-Bordered Subjective Box (Math / Physics / Chemistry / Bio / History / Geo / Politics)
+            const h = Math.max(120, (it.blankLines || 6) * 32);
+            blocks.push({
+              html: `
+                <div class="as-box">
+                  <div class="as-box-title"><span>${n}. （${it.score} 分）</span></div>
+                  <div style="height:${h}px"></div>
+                  ${warnHtml}
+                </div>`
+            });
+          }
+        }
+      }
+      return blocks;
     }
 
     function buildEditablePaperBlocks(paper, fmt) {
@@ -1344,16 +1561,18 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
             ? `<div class="paper-tf-row">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>`
             : `<div class="paper-opt-grid">${q.options.map((o,i)=>`<div>${String.fromCharCode(65+i)}. ${formatMath(o)}</div>`).join('')}</div>`) : '';
           let blanks = '';
-          if (!isTeacher && it.blankLines > 0 && l.answerStyle !== 'none') {
+          const effStyle = resolveEffectiveAnswerStyle(it, q, l, false);
+          if (!isTeacher && it.blankLines > 0 && effStyle !== 'none') {
             const h = it.blankLines * 28;
-            if (l.answerStyle === 'grid') blanks = `<div class="mt-2 answer-grid w-full" style="height:${h}px"></div>`;
-            else if (l.answerStyle === 'lines') blanks = `<div class="mt-2 space-y-5">${Array(it.blankLines).fill('<div class="border-b border-zinc-300 w-full"></div>').join('')}</div>`;
+            if (effStyle === 'grid') blanks = `<div class="mt-2 answer-grid w-full" style="height:${h}px"></div>`;
+            else if (effStyle === 'lines') blanks = `<div class="mt-2 space-y-5">${Array(it.blankLines).fill('<div class="border-b border-zinc-300 w-full"></div>').join('')}</div>`;
             else blanks = `<div style="height:${h}px"></div>`;
           }
           const ans = isTeacher ? `<div class="mt-1.5 px-2.5 py-1.5 bg-[#FDF5F4] border-l-2 border-[#C23B2B] text-[0.9em]"><div><strong class="text-[#C23B2B]">答案：</strong>${formatMath(q.answer)}</div><div><strong class="text-[#C23B2B]">解析：</strong>${formatMath(q.analysis||'略')}</div></div>` : '';
           const scoreLabel = uniformScore ? '' : `（${it.score}分）`;
+          const styleSel = q.type === 'short' ? `<select title="本题答题区样式（同时控制答题卡样式）" onchange="editingPaper.items[${flatIdx}].answerStyle=this.value; renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1 py-px rounded bg-zinc-800 text-white text-[10px] focus:outline-none"><option value="" ${!it.answerStyle?'selected':''}>默认</option><option value="blank" ${it.answerStyle==='blank'?'selected':''}>空白</option><option value="lines" ${it.answerStyle==='lines'?'selected':''}>横线</option><option value="grid" ${it.answerStyle==='grid'?'selected':''}>方格</option><option value="none" ${it.answerStyle==='none'?'selected':''}>紧凑</option></select>` : '';
           blocks.push({
-            html: `<div class="canvas-q-block paper-q-block px-2 py-0.5 -mx-2" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div class="canvas-q-tools absolute -top-3.5 right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 text-white font-sans text-[11px] shadow-lg">${originTag}<button type="button" onclick="openPaperItemEditor(${flatIdx}, '${secEsc}')" class="px-1.5 py-px rounded bg-zinc-700 hover:bg-zinc-600">编辑</button><button type="button" onclick="swapBuilderQuestion(${flatIdx})" class="px-1.5 py-px rounded hover:bg-zinc-700">换题</button><label class="flex items-center gap-0.5 ml-0.5">分<input type="number" step="0.5" min="0" value="${it.score}" onchange="editingPaper.items[${flatIdx}].score=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-10 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>${q.type==='short'?`<label class="flex items-center gap-0.5">留白<input type="number" min="0" max="15" value="${it.blankLines}" onchange="editingPaper.items[${flatIdx}].blankLines=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-8 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>`:''}<button type="button" onclick="moveBuilderItem(${flatIdx},-1)" class="px-1 hover:text-amber-300">↑</button><button type="button" onclick="moveBuilderItem(${flatIdx},1)" class="px-1 hover:text-amber-300">↓</button><button type="button" onclick="editingPaper.items.splice(${flatIdx},1); renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1 hover:text-red-400">✕</button></div><div>${n}. ${scoreLabel}${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`
+            html: `<div class="canvas-q-block paper-q-block px-2 py-0.5 -mx-2" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div class="canvas-q-tools absolute -top-3.5 right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 text-white font-sans text-[11px] shadow-lg">${originTag}<button type="button" onclick="openPaperItemEditor(${flatIdx}, '${secEsc}')" class="px-1.5 py-px rounded bg-zinc-700 hover:bg-zinc-600">编辑</button><button type="button" onclick="swapBuilderQuestion(${flatIdx})" class="px-1.5 py-px rounded hover:bg-zinc-700">换题</button><label class="flex items-center gap-0.5 ml-0.5">分<input type="number" step="0.5" min="0" value="${it.score}" onchange="editingPaper.items[${flatIdx}].score=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-10 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>${q.type==='short'?`<label class="flex items-center gap-0.5">留白<input type="number" min="0" max="15" value="${it.blankLines}" onchange="editingPaper.items[${flatIdx}].blankLines=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-8 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>${styleSel}`:''}<button type="button" onclick="moveBuilderItem(${flatIdx},-1)" class="px-1 hover:text-amber-300">↑</button><button type="button" onclick="moveBuilderItem(${flatIdx},1)" class="px-1 hover:text-amber-300">↓</button><button type="button" onclick="editingPaper.items.splice(${flatIdx},1); renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1 hover:text-red-400">✕</button></div><div>${n}. ${scoreLabel}${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`
           });
         });
       });
@@ -1386,10 +1605,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           const n = qNum++;
           const opts = (q.options||[]).length ? (q.type==='true_false' ? `<div class="paper-tf-row">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>` : `<div class="paper-opt-grid">${q.options.map((o,i)=>`<div>${String.fromCharCode(65+i)}. ${formatMath(o)}</div>`).join('')}</div>`) : '';
           let blanks = '';
-          if (!isTeacher && it.blankLines > 0 && l.answerStyle !== 'none') {
+          const effStyle = resolveEffectiveAnswerStyle(it, q, l, false);
+          if (!isTeacher && it.blankLines > 0 && effStyle !== 'none') {
             const h = it.blankLines * 28;
-            if (l.answerStyle === 'grid') blanks = `<div class="mt-2 answer-grid w-full" style="height:${h}px"></div>`;
-            else if (l.answerStyle === 'lines') blanks = `<div class="mt-2 space-y-5">${Array(it.blankLines).fill('<div class="border-b border-zinc-300 w-full"></div>').join('')}</div>`;
+            if (effStyle === 'grid') blanks = `<div class="mt-2 answer-grid w-full" style="height:${h}px"></div>`;
+            else if (effStyle === 'lines') blanks = `<div class="mt-2 space-y-5">${Array(it.blankLines).fill('<div class="border-b border-zinc-300 w-full"></div>').join('')}</div>`;
             else blanks = `<div style="height:${h}px"></div>`;
           }
           const ans = isTeacher ? `<div class="mt-1.5 px-2.5 py-1.5 bg-[#FDF5F4] border-l-2 border-[#C23B2B] text-[0.9em]"><div><strong class="text-[#C23B2B]">答案：</strong>${formatMath(q.answer)}</div><div><strong class="text-[#C23B2B]">解析：</strong>${formatMath(q.analysis||'略')}</div></div>` : '';
@@ -1432,7 +1652,8 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="sortBuilderByType()" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">按题型归类</button>
-              <button onclick="saveEditingPaper(true)" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">保存并打印</button>
+              <button onclick="saveEditingPaper('answerSheet')" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">配套答题卡</button>
+              <button onclick="saveEditingPaper('paper')" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">保存并打印</button>
               <button onclick="saveEditingPaper(false)" class="px-3.5 py-1 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存试卷</button>
               <button onclick="toggleInspector()" title="展开/收起右侧面板" class="p-1.5 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-zinc-600 dark:text-zinc-300 hover:border-zinc-400">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
@@ -1724,7 +1945,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         db.papers.unshift(saved);
       }
       editingPaper = null; syncBadges(); toast('试卷已保存');
-      if (goPrint) { selectPrintPaper(saved.id); navigate('print'); } else renderPapersView(document.getElementById('content-area'));
+      if (goPrint) {
+        printDocType = (goPrint === 'answerSheet') ? 'answerSheet' : 'paper';
+        selectPrintPaper(saved.id);
+        navigate('print');
+      } else renderPapersView(document.getElementById('content-area'));
     }
 
     // --- Module 4: Print & Typst ---
@@ -1739,24 +1964,31 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       const paper = db.papers.find(p => p.id === Number(printPaperId)) || db.papers[0];
       if (!paper) { area.innerHTML = `<div class="p-12 text-center text-xs text-zinc-400">暂无试卷</div>`; return; }
       const l = paper.layout, fmt = PAPER_FORMATS[l.pageSize] || PAPER_FORMATS['8K'];
-      const paginated = paginateIntoSheets(buildPrintPaperBlocks(paper, fmt), paper, fmt, false);
+      const isAS = printDocType === 'answerSheet';
+      const paginated = isAS
+        ? paginateIntoSheets(buildAnswerSheetBlocks(paper, fmt), paper, fmt, false, true)
+        : paginateIntoSheets(buildPrintPaperBlocks(paper, fmt), paper, fmt, false, false);
 
       area.innerHTML = `
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div class="${inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-9'} print-desk rounded-lg border border-line-light dark:border-line-dark p-4 sm:p-6 overflow-x-auto min-h-[80vh] flex flex-col items-center">
             <div class="no-print mb-4 inline-flex flex-wrap items-center gap-2.5 px-3 py-1 rounded-md bg-panel-light/95 dark:bg-panel-dark/95 border border-line-light dark:border-line-dark text-xs">
+              <div class="inline-flex rounded bg-muted-light dark:bg-muted-dark p-0.5 text-[11px]">
+                <button onclick="printDocType='paper'; renderPrintView(document.getElementById('content-area'))" class="px-2 py-0.5 rounded ${!isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">试题卷</button>
+                <button onclick="printDocType='answerSheet'; renderPrintView(document.getElementById('content-area'))" class="px-2 py-0.5 rounded ${isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">配套答题卡</button>
+              </div>
+              <span class="h-3 w-px bg-line-light dark:bg-line-dark"></span>
               <span class="font-mono font-medium">${fmt.short}</span><span class="font-mono text-[11px] text-zinc-400">${fmt.mm} · 共 ${paginated.sheetCount} 张 (${paginated.pageCount} 页)</span>
               <span class="h-3 w-px bg-line-light dark:bg-line-dark"></span>
               <button onclick="setPrintZoom(-0.06)" class="px-1 hover:bg-muted-light dark:hover:bg-muted-dark rounded">−</button>
               <span class="font-mono text-[11px] w-9 text-center tnum">${Math.round(printZoom*100)}%</span>
               <button onclick="setPrintZoom(0.06)" class="px-1 hover:bg-muted-light dark:hover:bg-muted-dark rounded">+</button>
               <button onclick="printZoom=${fmt.defaultZoom}; renderPrintView(document.getElementById('content-area'))" class="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-white">适配</button>
-              <span class="h-3 w-px bg-line-light dark:bg-line-dark"></span>
-              <button onclick="showTypstDrawer=!showTypstDrawer; renderPrintView(document.getElementById('content-area'))" class="text-[11px] text-zinc-600 dark:text-zinc-300 hover:underline">${showTypstDrawer?'收起':'查看'} .typ 源码</button>
+              ${!isAS ? `<span class="h-3 w-px bg-line-light dark:bg-line-dark"></span><button onclick="showTypstDrawer=!showTypstDrawer; renderPrintView(document.getElementById('content-area'))" class="text-[11px] text-zinc-600 dark:text-zinc-300 hover:underline">${showTypstDrawer?'收起':'查看'} .typ 源码</button>` : ''}
               <span class="h-3 w-px bg-line-light dark:bg-line-dark"></span>
               <button onclick="toggleInspector()" class="text-[11px] text-zinc-600 dark:text-zinc-300 hover:underline">${inspectorCollapsed?'展开属性栏':'收起属性栏'}</button>
             </div>
-            ${showTypstDrawer ? `<div class="no-print w-full max-w-3xl mb-5 rounded-md bg-[#141518] text-zinc-200 p-3.5 border border-zinc-800"><div class="flex items-center justify-between mb-2 text-[11px] font-mono text-zinc-400"><span>WePaper_${paper.id}_${l.pageSize}.typ</span><button onclick="navigator.clipboard?.writeText(cachedTypstSource); toast('已复制 .typ')" class="text-zinc-200 hover:underline">复制</button></div><pre id="typst-pre" class="text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed text-zinc-300">加载中...</pre></div>` : ''}
+            ${(!isAS && showTypstDrawer) ? `<div class="no-print w-full max-w-3xl mb-5 rounded-md bg-[#141518] text-zinc-200 p-3.5 border border-zinc-800"><div class="flex items-center justify-between mb-2 text-[11px] font-mono text-zinc-400"><span>WePaper_${paper.id}_${l.pageSize}.typ</span><button onclick="navigator.clipboard?.writeText(cachedTypstSource); toast('已复制 .typ')" class="text-zinc-200 hover:underline">复制</button></div><pre id="typst-pre" class="text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed text-zinc-300">加载中...</pre></div>` : ''}
             <div class="w-full flex justify-center overflow-visible" style="height: ${Math.ceil(paginated.totalHeightPx * printZoom) + 16}px">
               <div style="transform: scale(${printZoom}); transform-origin: top center;" class="flex flex-col gap-7 items-center shrink-0">
                 ${paginated.html}
@@ -1766,45 +1998,64 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
 
           ${inspectorCollapsed ? '' : `
           <div class="no-print xl:col-span-3 xl:sticky xl:top-16 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-3.5 space-y-4 text-xs">
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
+              <button onclick="printDocType='paper'; renderPrintView(document.getElementById('content-area'))" class="py-1.5 rounded ${!isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">试题卷</button>
+              <button onclick="printDocType='answerSheet'; renderPrintView(document.getElementById('content-area'))" class="py-1.5 rounded ${isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">配套答题卡</button>
+            </div>
             <div><div class="text-[11px] text-zinc-500 mb-1">试卷</div><select onchange="selectPrintPaper(Number(this.value))" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5">${db.papers.map(p=>`<option value="${p.id}" ${p.id===paper.id?'selected':''}>${p.title}</option>`).join('')}</select></div>
             <div>
               <div class="flex justify-between text-[11px] text-zinc-500 mb-1"><span>纸张规格</span><span class="font-mono">${fmt.mm}</span></div>
               <div class="space-y-1">${Object.entries(PAPER_FORMATS).map(([k,f])=>`<button onclick="setPaperFormat(${paper.id},'${k}')" class="w-full px-2.5 py-1.5 rounded-md border text-left flex items-center justify-between ${l.pageSize===k?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark hover:border-zinc-400'}"><span>${f.label} <span class="text-[10px] text-zinc-400 font-normal">${f.note}</span></span><span class="font-mono text-[10px] text-zinc-500">${k}</span></button>`).join('')}</div>
             </div>
-            <div class="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
-              <button onclick="abVariant='normal'; setPrintOpt(${paper.id},'mode','student')" class="py-1 rounded ${l.mode==='student'&&abVariant==='normal'?'bg-panel-light dark:bg-panel-dark font-medium':''}">学生卷</button>
-              <button onclick="abVariant='normal'; setPrintOpt(${paper.id},'mode','teacher')" class="py-1 rounded ${l.mode==='teacher'?'bg-panel-light dark:bg-panel-dark font-medium':''}">教师卷</button>
-              <button onclick="abVariant='B'; setPrintOpt(${paper.id},'mode','student')" class="py-1 rounded ${abVariant==='B'?'bg-panel-light dark:bg-panel-dark font-medium':''}">B 卷</button>
-            </div>
-            <div class="space-y-2.5 pt-2.5 border-t border-line-light dark:border-line-dark">
-              <div class="grid grid-cols-2 gap-2">
-                <div><div class="text-[11px] text-zinc-500 mb-1">字号</div><select onchange="setPrintOpt(${paper.id},'fontSize',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="12px" ${(l.fontSize||'13px')==='12px'?'selected':''}>小五</option><option value="13px" ${(l.fontSize||'13px')==='13px'?'selected':''}>五号</option><option value="14px" ${(l.fontSize||'13px')==='14px'?'selected':''}>小四</option></select></div>
-                <div><div class="text-[11px] text-zinc-500 mb-1">页边距</div><select onchange="setPrintOpt(${paper.id},'marginMm',Number(this.value))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="13" ${(l.marginMm||18)===13?'selected':''}>13mm</option><option value="18" ${(l.marginMm||18)===18?'selected':''}>18mm</option><option value="24" ${(l.marginMm||18)===24?'selected':''}>24mm</option></select></div>
+            ${isAS ? `
+              <div class="space-y-2.5 pt-2.5 border-t border-line-light dark:border-line-dark">
+                <div class="grid grid-cols-2 gap-2">
+                  <div><div class="text-[11px] text-zinc-500 mb-1">语文作文方格</div><select onchange="answerSheetCfg.essayChars=Number(this.value); renderPrintView(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="800" ${answerSheetCfg.essayChars===800?'selected':''}>800 字标准格</option><option value="1000" ${answerSheetCfg.essayChars===1000?'selected':''}>1000 字加长格</option></select></div>
+                  <div><div class="text-[11px] text-zinc-500 mb-1">英语写作横线</div><select onchange="answerSheetCfg.englishLines=Number(this.value); renderPrintView(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="12" ${answerSheetCfg.englishLines===12?'selected':''}>12 行</option><option value="14" ${answerSheetCfg.englishLines===14?'selected':''}>14 行</option><option value="16" ${answerSheetCfg.englishLines===16?'selected':''}>16 行</option></select></div>
+                </div>
+                <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>显示准考证号涂卡区</span><input type="checkbox" ${answerSheetCfg.showExamNoGrid?'checked':''} onchange="answerSheetCfg.showExamNoGrid=this.checked; renderPrintView(document.getElementById('content-area'))" class="accent-zinc-900 dark:accent-zinc-100"/></label>
+                <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>超框无效提醒文字</span><input type="checkbox" ${answerSheetCfg.showBorderWarn?'checked':''} onchange="answerSheetCfg.showBorderWarn=this.checked; renderPrintView(document.getElementById('content-area'))" class="accent-zinc-900 dark:accent-zinc-100"/></label>
+                <p class="text-[11px] text-zinc-400 leading-relaxed">答题卡自动识别本卷所有客观题（5题一组 2B 填涂框）、填空题、理综/数学空白作答框、语文 800/1000 字作文方格与英语书面表达横线；也可在组卷中为单题单独指定样式。</p>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div><div class="text-[11px] text-zinc-500 mb-1">密级标</div><select onchange="setPrintOpt(${paper.id},'secretMark',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="" ${!l.secretMark?'selected':''}>无</option><option value="绝密★启用前" ${l.secretMark==='绝密★启用前'?'selected':''}>绝密★启用前</option><option value="内部资料·注意保存" ${l.secretMark==='内部资料·注意保存'?'selected':''}>内部资料</option></select></div>
-                <div><div class="text-[11px] text-zinc-500 mb-1">答题区</div><select onchange="setPrintOpt(${paper.id},'answerStyle',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="blank" ${(!l.answerStyle||l.answerStyle==='blank')?'selected':''}>纯留白（标准卷面）</option><option value="none" ${l.answerStyle==='none'?'selected':''}>紧凑（配答题卡）</option><option value="lines" ${l.answerStyle==='lines'?'selected':''}>横线</option><option value="grid" ${l.answerStyle==='grid'?'selected':''}>方格（作文）</option></select></div>
+              <div class="pt-3 border-t border-line-light dark:border-line-dark space-y-1.5">
+                <button onclick="printCurrentPaper(${paper.id})" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">打印 / 导出答题卡 PDF</button>
               </div>
-            </div>
-            <div class="space-y-1.5 pt-2.5 border-t border-line-light dark:border-line-dark">
-              <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>左侧装订密封线</span><input type="checkbox" ${l.showSeal?'checked':''} onchange="setPrintOpt(${paper.id},'showSeal',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
-              <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>卷首登分表</span><input type="checkbox" ${l.showScoreTable?'checked':''} onchange="setPrintOpt(${paper.id},'showScoreTable',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
-              <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>考生注意事项</span><input type="checkbox" ${l.showNotice?'checked':''} onchange="setPrintOpt(${paper.id},'showNotice',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
-              <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>分栏页脚页码</span><input type="checkbox" ${l.showFooter?'checked':''} onchange="setPrintOpt(${paper.id},'showFooter',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
-            </div>
-            <div class="pt-3 border-t border-line-light dark:border-line-dark space-y-1.5">
-              ${db.typstAvailable
-                ? `<button onclick="window.open('/api/papers/${paper.id}/pdf?variant=${abVariant}','_blank')" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">导出印刷级 PDF (Typst)</button>
-                   <button onclick="printCurrentPaper(${paper.id})" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">浏览器直接打印</button>`
-                : `<button onclick="printCurrentPaper(${paper.id})" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">打印 / 导出 PDF</button>`
-              }
-              <button onclick="window.open('/api/papers/${paper.id}/typst?download=1&variant=${abVariant}','_blank')" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">下载 Typst (.typ)</button>
-            </div>
+            ` : `
+              <div class="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
+                <button onclick="abVariant='normal'; setPrintOpt(${paper.id},'mode','student')" class="py-1 rounded ${l.mode==='student'&&abVariant==='normal'?'bg-panel-light dark:bg-panel-dark font-medium':''}">学生卷</button>
+                <button onclick="abVariant='normal'; setPrintOpt(${paper.id},'mode','teacher')" class="py-1 rounded ${l.mode==='teacher'?'bg-panel-light dark:bg-panel-dark font-medium':''}">教师卷</button>
+                <button onclick="abVariant='B'; setPrintOpt(${paper.id},'mode','student')" class="py-1 rounded ${abVariant==='B'?'bg-panel-light dark:bg-panel-dark font-medium':''}">B 卷</button>
+              </div>
+              <div class="space-y-2.5 pt-2.5 border-t border-line-light dark:border-line-dark">
+                <div class="grid grid-cols-2 gap-2">
+                  <div><div class="text-[11px] text-zinc-500 mb-1">字号</div><select onchange="setPrintOpt(${paper.id},'fontSize',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="12px" ${(l.fontSize||'13px')==='12px'?'selected':''}>小五</option><option value="13px" ${(l.fontSize||'13px')==='13px'?'selected':''}>五号</option><option value="14px" ${(l.fontSize||'13px')==='14px'?'selected':''}>小四</option></select></div>
+                  <div><div class="text-[11px] text-zinc-500 mb-1">页边距</div><select onchange="setPrintOpt(${paper.id},'marginMm',Number(this.value))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="13" ${(l.marginMm||18)===13?'selected':''}>13mm</option><option value="18" ${(l.marginMm||18)===18?'selected':''}>18mm</option><option value="24" ${(l.marginMm||18)===24?'selected':''}>24mm</option></select></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><div class="text-[11px] text-zinc-500 mb-1">密级标</div><select onchange="setPrintOpt(${paper.id},'secretMark',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="" ${!l.secretMark?'selected':''}>无</option><option value="绝密★启用前" ${l.secretMark==='绝密★启用前'?'selected':''}>绝密★启用前</option><option value="内部资料·注意保存" ${l.secretMark==='内部资料·注意保存'?'selected':''}>内部资料</option></select></div>
+                  <div><div class="text-[11px] text-zinc-500 mb-1">答题区</div><select onchange="setPrintOpt(${paper.id},'answerStyle',this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="blank" ${(!l.answerStyle||l.answerStyle==='blank')?'selected':''}>纯留白（标准卷面）</option><option value="none" ${l.answerStyle==='none'?'selected':''}>紧凑（配答题卡）</option><option value="lines" ${l.answerStyle==='lines'?'selected':''}>横线</option><option value="grid" ${l.answerStyle==='grid'?'selected':''}>方格（作文）</option></select></div>
+                </div>
+              </div>
+              <div class="space-y-1.5 pt-2.5 border-t border-line-light dark:border-line-dark">
+                <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>左侧装订密封线</span><input type="checkbox" ${l.showSeal?'checked':''} onchange="setPrintOpt(${paper.id},'showSeal',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
+                <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>卷首登分表</span><input type="checkbox" ${l.showScoreTable?'checked':''} onchange="setPrintOpt(${paper.id},'showScoreTable',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
+                <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>考生注意事项</span><input type="checkbox" ${l.showNotice?'checked':''} onchange="setPrintOpt(${paper.id},'showNotice',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
+                <label class="flex items-center justify-between py-0.5 cursor-pointer"><span>分栏页脚页码</span><input type="checkbox" ${l.showFooter?'checked':''} onchange="setPrintOpt(${paper.id},'showFooter',this.checked)" class="accent-zinc-900 dark:accent-zinc-100"/></label>
+              </div>
+              <div class="pt-3 border-t border-line-light dark:border-line-dark space-y-1.5">
+                ${db.typstAvailable
+                  ? `<button onclick="window.open('/api/papers/${paper.id}/pdf?variant=${abVariant}','_blank')" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">导出印刷级 PDF (Typst)</button>
+                     <button onclick="printCurrentPaper(${paper.id})" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">浏览器直接打印</button>`
+                  : `<button onclick="printCurrentPaper(${paper.id})" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">打印 / 导出 PDF</button>`
+                }
+                <button onclick="window.open('/api/papers/${paper.id}/typst?download=1&variant=${abVariant}','_blank')" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">下载 Typst (.typ)</button>
+              </div>
+            `}
           </div>
           `}
         </div>
       `;
-      if (showTypstDrawer) loadTypstSource(paper.id);
+      if (!isAS && showTypstDrawer) loadTypstSource(paper.id);
     }
 
     function selectPrintPaper(id) { printPaperId = id; const p = db.papers.find(x => x.id === id); printZoom = (PAPER_FORMATS[p?.layout?.pageSize] || PAPER_FORMATS['8K']).defaultZoom; if (currentView === 'print') renderPrintView(document.getElementById('content-area')); }
