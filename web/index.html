@@ -100,7 +100,7 @@
       #main-shell { display: block !important; margin: 0 !important; padding: 0 !important; }
       #content-area { padding: 0 !important; max-width: none !important; }
       .print-desk { background: #fff !important; padding: 0 !important; border: none !important; min-height: 0 !important; }
-      .paper-double::after { display: none !important; }
+      .paper-double .paper-body-columns { column-rule: none !important; }
       .paper-sheet { box-shadow: none !important; margin: 0 !important; transform: none !important; width: 100% !important; max-width: none !important; min-height: 0 !important; }
     }
   </style>
@@ -438,6 +438,8 @@
           .replace(/\\in/g, '∈').replace(/\\cap/g, '∩').replace(/\\cup/g, '∪').replace(/\\emptyset/g, '∅')
           .replace(/\\parallel/g, '∥').replace(/\\perp/g, '⊥').replace(/\\angle/g, '∠').replace(/\\triangle/g, '△')
           .replace(/\\pi/g, 'π').replace(/\\theta/g, 'θ').replace(/\\varphi/g, 'φ').replace(/\\mu/g, 'μ').replace(/\\sigma/g, 'σ')
+          .replace(/\\Omega/g, 'Ω').replace(/\\Delta/g, 'Δ').replace(/\\alpha/g, 'α').replace(/\\beta/g, 'β').replace(/\\gamma/g, 'γ')
+          .replace(/\\rightleftharpoons/g, '⇌').replace(/\\to/g, '→').replace(/\\approx/g, '≈').replace(/\\sim/g, '~')
           .replace(/\\infty/g, '∞').replace(/\\dots/g, '…').replace(/\\circ/g, '°')
           .replace(/\\log/g, 'log').replace(/\\ln/g, 'ln').replace(/\\sin/g, 'sin').replace(/\\cos/g, 'cos')
           .replace(/\\\{/g, '{').replace(/\\\}/g, '}')
