@@ -611,6 +611,7 @@
       currentView = view;
       if (view !== 'papers') { editingPaper = null; importingPaper = null; }
       if (view !== 'questions') editingQuestion = null;
+      if (view !== 'sessions') { monitoringSessionId = null; if (typeof stopMonitorPolling === 'function') stopMonitorPolling(); }
       toggleSidebar(false);
       document.getElementById('page-title').textContent = VIEW_TITLES[view] || 'WePaper';
       document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -2335,32 +2336,53 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       return `${sealHtml}<div class="paper-body-columns font-serif">${headerBlock}${bodyHtml}</div>${footerHtml}`;
     }
 
-    // --- Module 5: Sessions ---
+    // --- Module 5: Sessions & Classroom Live Proctor Dashboard ---
+    let monitoringSessionId = null;
+    let monitorTimerId = null;
+    let monitorAutoRefresh = true;
+    let monitorData = null;
+
+    function stopMonitorPolling() {
+      if (monitorTimerId) { clearInterval(monitorTimerId); monitorTimerId = null; }
+    }
+
+    function openClassroomMonitor(sessionId) {
+      monitoringSessionId = sessionId;
+      monitorData = null;
+      renderSessionsView(document.getElementById('content-area'));
+    }
+
     function renderSessionsView(area) {
+      if (monitoringSessionId) { renderClassroomMonitor(area); return; }
+      stopMonitorPolling();
       area.innerHTML = `
         <div class="space-y-4">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-zinc-500">共 ${db.sessions.length} 个场次（考生链接可发给任意设备直接作答）</span>
+            <span class="text-xs text-zinc-500">共 ${db.sessions.length} 个场次（支持单设备互踢、实时教室监考看板与一键强收卷）</span>
             <button onclick="openCreateSessionModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium">发布场次</button>
           </div>
           <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
             ${db.sessions.map(s => {
               const p = db.papers.find(x => x.id === s.paperId), atts = db.attempts.filter(a => a.sessionId === s.id);
               const examUrl = `${location.origin}/exam/${s.accessCode}`;
+              const tags = [];
+              if (s.proctor?.shuffleQuestions) tags.push('题序乱序');
+              if (s.proctor?.shuffleOptions) tags.push('选项乱序');
               return `
                 <div class="p-4 flex flex-wrap items-center justify-between gap-4">
                   <div class="min-w-0">
-                    <div class="flex items-center gap-2"><span class="font-semibold text-sm">${s.title}</span><span class="text-[10px] px-1.5 py-px rounded ${s.status==='active'?'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400':'bg-muted-light dark:bg-muted-dark text-zinc-500'}">${s.status==='active'?'开放中':'已关闭'}</span></div>
-                    <div class="text-xs text-zinc-500 mt-0.5">试卷：${p?p.title:'未知'} · ${s.duration} 分钟</div>
+                    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-sm">${s.title}</span><span class="text-[10px] px-1.5 py-px rounded ${s.status==='active'?'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400':'bg-muted-light dark:bg-muted-dark text-zinc-500'}">${s.status==='active'?'开放中':'已关闭'}</span>${tags.map(t=>`<span class="text-[10px] px-1.5 py-px rounded bg-blue-500/10 text-blue-600 dark:text-blue-400">${t}</span>`).join('')}</div>
+                    <div class="text-xs text-zinc-500 mt-0.5">试卷：${p?p.title:'未知'} · ${s.duration} 分钟 · 单设备互踢已开启</div>
                     <div class="mt-1.5 flex items-center gap-2 text-[11px] font-mono text-zinc-500">
                       <span class="truncate max-w-xs">${examUrl}</span>
                       <button onclick="navigator.clipboard?.writeText('${examUrl}'); toast('已复制考试链接')" class="text-zinc-700 dark:text-zinc-300 underline">复制链接</button>
                     </div>
                   </div>
-                  <div class="flex items-center gap-4 text-xs">
+                  <div class="flex items-center gap-3 text-xs">
                     <div class="text-right"><div class="text-[10px] text-zinc-400">访问码</div><div class="font-mono font-semibold">${s.accessCode}</div></div>
                     <div class="text-right"><div class="text-[10px] text-zinc-400">答卷数</div><div class="font-mono tnum">${atts.length}</div></div>
-                    <a href="/exam/${s.accessCode}" target="_blank" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">打开考场 ↗</a>
+                    <button onclick="openClassroomMonitor(${s.id})" class="px-3 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">进入教室监考</button>
+                    <a href="/exam/${s.accessCode}" target="_blank" class="px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">考生端 ↗</a>
                     <button onclick="toggleSessionStatus(${s.id}, '${s.status==='active'?'closed':'active'}')" class="px-2 py-1 rounded text-zinc-500 hover:bg-muted-light dark:hover:bg-muted-dark">${s.status==='active'?'关闭':'开启'}</button>
                   </div>
                 </div>
@@ -2370,6 +2392,221 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         </div>
       `;
     }
+
+    async function fetchMonitorData(renderAfter = true) {
+      if (!monitoringSessionId) return;
+      try {
+        monitorData = await api(`/api/sessions/${monitoringSessionId}/monitor`);
+        if (renderAfter && currentView === 'sessions' && monitoringSessionId) {
+          drawClassroomMonitorUI(document.getElementById('content-area'));
+        }
+      } catch {}
+    }
+
+    function renderClassroomMonitor(area) {
+      stopMonitorPolling();
+      area.innerHTML = `<div class="p-10 text-center text-xs text-zinc-400">正在连接考场实时监控数据...</div>`;
+      fetchMonitorData(true);
+      if (monitorAutoRefresh) {
+        monitorTimerId = setInterval(() => {
+          if (currentView === 'sessions' && monitoringSessionId && monitorAutoRefresh) fetchMonitorData(true);
+          else stopMonitorPolling();
+        }, 4000);
+      }
+    }
+
+    function fmtRemHMS(sec) {
+      sec = Math.max(0, sec || 0);
+      const h = Math.floor(sec / 3600), m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0'), s = String(sec % 60).padStart(2, '0');
+      return h > 0 ? `${String(h).padStart(2,'0')}:${m}:${s}` : `${m}:${s}`;
+    }
+
+    function drawClassroomMonitorUI(area) {
+      if (!monitorData) return;
+      const { session: sess, paperTitle, questionCount, stats, seats } = monitorData;
+      // Classic Chinese classroom: 3 groups of 2 seats per row (6 seats/row), minimum 24 desks
+      const totalDesks = Math.max(24, Math.ceil(seats.length / 6) * 6);
+      const rows = totalDesks / 6;
+
+      const renderDesk = (idx) => {
+        const seat = seats[idx];
+        const seatNo = String(idx + 1).padStart(2, '0');
+        if (!seat) {
+          return `
+            <div class="rounded-lg border border-dashed border-line-light dark:border-line-dark bg-bg-light/40 dark:bg-bg-dark/30 p-2.5 h-[108px] flex flex-col justify-between text-zinc-400 select-none">
+              <div class="flex justify-between items-center text-[10px] font-mono"><span>${seatNo} 号桌</span><span>空座</span></div>
+              <div class="text-center text-[11px] opacity-50">等待入场</div>
+              <div class="h-1 rounded bg-line-light/60 dark:bg-line-dark/60"></div>
+            </div>`;
+        }
+        const isAlert = seat.switchCount > 0 && seat.status === 'in_progress';
+        const isSub = seat.status === 'submitted';
+        const pct = seat.totalQuestions ? Math.round((seat.answeredCount / seat.totalQuestions) * 100) : 0;
+        const cardCls = isAlert
+          ? 'border-seal bg-seal/[0.04] ring-1 ring-seal/30'
+          : isSub
+            ? 'border-line-light dark:border-line-dark bg-muted-light/50 dark:bg-muted-dark/40 opacity-85'
+            : seat.online
+              ? 'border-emerald-500/60 bg-panel-light dark:bg-panel-dark shadow-xs'
+              : 'border-amber-500/50 bg-amber-500/[0.03]';
+        const dotCls = isAlert ? 'bg-seal animate-pulse' : isSub ? 'bg-zinc-400' : seat.online ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500';
+        const stateTxt = isAlert ? `切屏 ×${seat.switchCount}` : isSub ? (seat.forceSubmitted ? '强收已交' : '已交卷') : seat.online ? '在线作答' : '离线/待连';
+        return `
+          <div onclick="openDeskProctorModal(${seat.id})" class="rounded-lg border ${cardCls} p-2.5 h-[108px] flex flex-col justify-between cursor-pointer hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between gap-1 text-[10px]">
+              <span class="font-mono text-zinc-400">${seatNo}</span>
+              <span class="inline-flex items-center gap-1 font-medium ${isAlert?'text-seal':isSub?'text-zinc-500':seat.online?'text-emerald-600 dark:text-emerald-400':'text-amber-600'}">
+                <i class="w-1.5 h-1.5 rounded-full ${dotCls}"></i>${stateTxt}
+              </span>
+            </div>
+            <div class="min-w-0">
+              <div class="font-semibold text-[13px] truncate">${escapeHtml(seat.studentName)}</div>
+              <div class="font-mono text-[10px] text-zinc-400 truncate">${escapeHtml(seat.studentNo)}</div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] font-mono tnum text-zinc-500">
+                <span>${isSub ? `客观 ${seat.objectiveScore}分` : `${seat.answeredCount}/${seat.totalQuestions} 题`}</span>
+                <span>${isSub ? '完卷' : fmtRemHMS(seat.remainingSec)}</span>
+              </div>
+              <div class="h-1 rounded-full bg-muted-light dark:bg-muted-dark overflow-hidden">
+                <div class="h-full ${isAlert?'bg-seal':isSub?'bg-zinc-500':'bg-emerald-500'}" style="width:${isSub?100:pct}%"></div>
+              </div>
+            </div>
+          </div>`;
+      };
+
+      let gridHtml = '';
+      for (let r = 0; r < rows; r++) {
+        const b = r * 6;
+        gridHtml += `
+          <div class="grid grid-cols-1 lg:grid-cols-11 gap-2 items-center">
+            <div class="lg:col-span-3 grid grid-cols-2 gap-2">${renderDesk(b)}${renderDesk(b+1)}</div>
+            <div class="hidden lg:flex lg:col-span-1 justify-center text-[10px] text-zinc-300 dark:text-zinc-700 font-mono select-none">过道</div>
+            <div class="lg:col-span-3 grid grid-cols-2 gap-2">${renderDesk(b+2)}${renderDesk(b+3)}</div>
+            <div class="hidden lg:flex lg:col-span-1 justify-center text-[10px] text-zinc-300 dark:text-zinc-700 font-mono select-none">过道</div>
+            <div class="lg:col-span-3 grid grid-cols-2 gap-2">${renderDesk(b+4)}${renderDesk(b+5)}</div>
+          </div>`;
+      }
+
+      area.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <!-- Top Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <button onclick="monitoringSessionId=null; stopMonitorPolling(); renderSessionsView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">← 返回场次列表</button>
+              <span class="font-semibold text-sm">${escapeHtml(sess.title)}</span>
+              <span class="font-mono px-2 py-0.5 rounded bg-muted-light dark:bg-muted-dark text-[11px]">访问码 ${sess.accessCode}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="monitorAutoRefresh=!monitorAutoRefresh; renderClassroomMonitor(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark ${monitorAutoRefresh?'text-emerald-600 dark:text-emerald-400':'text-zinc-400'}">${monitorAutoRefresh?'● 实时刷新中 (4s)':'○ 已暂停刷新'}</button>
+              <button onclick="fetchMonitorData(true)" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">立即刷新</button>
+              <button onclick="forceSubmitEntireRoom(${sess.id})" ${stats.inProgress===0?'disabled':''} class="px-3 py-1 rounded bg-seal text-white font-medium disabled:opacity-40">全员强制收卷 (${stats.inProgress})</button>
+            </div>
+          </div>
+
+          <!-- Blackboard / Podium Banner -->
+          <div class="rounded-xl bg-[#1D2B24] text-zinc-100 px-6 py-4 shadow-sm border border-[#2D4036] flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-[11px] text-emerald-300/80 tracking-widest uppercase">考场讲台 · 实时监考视图</div>
+              <div class="text-base font-semibold mt-0.5">${escapeHtml(paperTitle)}（共 ${questionCount} 题 · ${sess.duration} 分钟）</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-5 font-mono tnum">
+              <div class="text-center"><div class="text-[10px] text-zinc-400">已入场</div><div class="text-lg font-semibold">${stats.total}</div></div>
+              <div class="text-center"><div class="text-[10px] text-emerald-300/80">在线作答</div><div class="text-lg font-semibold text-emerald-400">${stats.online}</div></div>
+              <div class="text-center"><div class="text-[10px] text-zinc-400">已交卷</div><div class="text-lg font-semibold">${stats.submitted}</div></div>
+              <div class="text-center"><div class="text-[10px] text-red-300/80">切屏异常</div><div class="text-lg font-semibold ${stats.alerts>0?'text-red-400':''}">${stats.alerts}</div></div>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-zinc-500">
+            <div class="flex flex-wrap items-center gap-4">
+              <span class="inline-flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-emerald-500"></i>在线作答</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-seal"></i>切屏异常告警</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-amber-500"></i>离线 / 断连</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-zinc-400"></i>已交卷</span>
+            </div>
+            <span>点击任意考生课桌可发送实时警告、延时 +10 分钟或单独强制收卷</span>
+          </div>
+
+          <!-- Classroom Seating Grid -->
+          <div class="bg-panel-light/60 dark:bg-panel-dark/50 border border-line-light dark:border-line-dark rounded-xl p-4 space-y-3">
+            ${gridHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function openDeskProctorModal(attemptId) {
+      const seat = (monitorData?.seats || []).find(s => s.id === attemptId);
+      if (!seat) return;
+      const evHtml = (seat.proctorEvents || []).length
+        ? seat.proctorEvents.map(ev => `<div class="flex justify-between font-mono text-[11px] py-1 border-b border-line-light/60 dark:border-line-dark/60"><span class="text-seal">${ev.type==='tab_switch'?'切换窗口 / 切屏':ev.type}</span><span class="text-zinc-400">${fmtTime(ev.timestamp)}</span></div>`).join('')
+        : `<div class="text-zinc-400 py-2">无异常切屏记录</div>`;
+      openModal(`监考操作 · ${seat.studentName}（${seat.studentNo}）`, `
+        <div class="space-y-4 text-xs">
+          <div class="grid grid-cols-3 gap-2 p-3 rounded-md bg-bg-light dark:bg-bg-dark border border-line-light dark:border-line-dark font-mono text-center">
+            <div><div class="text-[10px] text-zinc-400 font-sans">作答进度</div><div class="text-sm font-semibold mt-0.5">${seat.answeredCount}/${seat.totalQuestions}</div></div>
+            <div><div class="text-[10px] text-zinc-400 font-sans">切屏次数</div><div class="text-sm font-semibold mt-0.5 ${seat.switchCount>0?'text-seal':''}">${seat.switchCount}</div></div>
+            <div><div class="text-[10px] text-zinc-400 font-sans">状态</div><div class="text-sm font-semibold mt-0.5">${seat.status==='submitted'?'已交卷':seat.online?'在线':'离线'}</div></div>
+          </div>
+          ${seat.status === 'in_progress' ? `
+            <div class="space-y-2">
+              <div class="font-medium">向该考生发送实时警告弹窗（5 秒内送达屏幕）</div>
+              <div class="flex gap-1.5">
+                <input id="proctor-warn-in" placeholder="输入提醒内容，如：请勿切换窗口，已记录异常！" class="flex-1 px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/>
+                <button onclick="sendDeskWarning(${seat.id})" class="px-3 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">发送提醒</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                ${['请勿切换浏览器窗口，系统已记录异常！','请抓紧时间作答，即将收卷。','注意考场纪律，独立完成作答。'].map(t => `<button type="button" onclick="document.getElementById('proctor-warn-in').value='${t}'" class="px-2 py-0.5 rounded bg-muted-light dark:bg-muted-dark text-zinc-600 dark:text-zinc-300 hover:underline">${t}</button>`).join('')}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line-light dark:border-line-dark">
+              <button onclick="extendDeskTime(${seat.id}, 10)" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">延时 +10 分钟</button>
+              <button onclick="forceSubmitDesk(${seat.id})" class="px-3.5 py-1.5 rounded bg-seal text-white font-medium">立即强制收卷</button>
+            </div>
+          ` : `<div class="p-3 rounded bg-muted-light dark:bg-muted-dark text-zinc-500">该考生已交卷（客观题得分 <strong class="font-mono text-zinc-900 dark:text-white">${seat.objectiveScore}</strong> 分）</div>`}
+          <div>
+            <div class="font-medium mb-1">考中异常日志</div>
+            <div class="max-h-32 overflow-y-auto">${evHtml}</div>
+          </div>
+        </div>
+      `, 'max-w-lg');
+    }
+
+    async function sendDeskWarning(id) {
+      const msg = (document.getElementById('proctor-warn-in')?.value || '').trim();
+      if (!msg) return toast('请输入警告内容', true);
+      await api(`/api/attempts/${id}/warn`, { method: 'POST', body: JSON.stringify({ message: msg }) });
+      toast('已下发实时监考提醒');
+      closeModal();
+      fetchMonitorData(true);
+    }
+
+    async function extendDeskTime(id, minutes) {
+      await api(`/api/attempts/${id}/extend`, { method: 'POST', body: JSON.stringify({ minutes }) });
+      toast(`已为该考生延时 +${minutes} 分钟`);
+      closeModal();
+      fetchMonitorData(true);
+    }
+
+    async function forceSubmitDesk(id) {
+      if (!confirm('确认立即强制收卷该考生？收卷后考生端将自动结束考试。')) return;
+      await api(`/api/attempts/${id}/force-submit`, { method: 'POST' });
+      toast('已强制收卷并核算客观分');
+      closeModal();
+      await refreshBootstrap(false);
+      fetchMonitorData(true);
+    }
+
+    async function forceSubmitEntireRoom(sessionId) {
+      if (!confirm('确认对本考场所有作答中的考生执行「全员强制收卷」？')) return;
+      const res = await api(`/api/sessions/${sessionId}/force-submit-all`, { method: 'POST' });
+      toast(`已全员强制收卷 ${res.forceSubmitted} 份考卷`);
+      await refreshBootstrap(false);
+      fetchMonitorData(true);
+    }
+
     function openCreateSessionModal() {
       openModal('发布考试场次', `
         <form onsubmit="createSession(event)" class="space-y-3 text-xs">
@@ -2379,9 +2616,14 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
             <div><label class="block mb-1 text-zinc-500">访问码</label><input id="ms-code" required value="WP${Math.floor(1000+Math.random()*9000)}" class="w-full font-mono uppercase rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
           </div>
           <div class="flex flex-wrap gap-4 pt-1">
-            <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-fs" checked class="accent-zinc-900"/>强制全屏</label>
             <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-sw" checked class="accent-zinc-900"/>切屏监测</label>
-            <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-cp" checked class="accent-zinc-900"/>禁用复制</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-sd" checked class="accent-zinc-900"/>单设备互踢</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-cp" class="accent-zinc-900"/>禁用复制</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-fs" class="accent-zinc-900"/>强制全屏</label>
+          </div>
+          <div class="flex flex-wrap gap-4 pt-1 border-t border-line-light dark:border-line-dark text-zinc-500">
+            <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-sq" class="accent-zinc-900"/>题序乱序（可选，默认关闭）</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-so" class="accent-zinc-900"/>选项乱序（可选，默认关闭）</label>
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark">取消</button>
@@ -2397,7 +2639,14 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           paperId: Number(document.getElementById('ms-paper').value),
           title: document.getElementById('ms-title').value.trim(),
           accessCode: document.getElementById('ms-code').value.trim().toUpperCase(),
-          proctor: { fullscreen: document.getElementById('ms-fs').checked, detectSwitch: document.getElementById('ms-sw').checked, disableCopy: document.getElementById('ms-cp').checked }
+          proctor: {
+            fullscreen: document.getElementById('ms-fs').checked,
+            detectSwitch: document.getElementById('ms-sw').checked,
+            disableCopy: document.getElementById('ms-cp').checked,
+            singleDevice: document.getElementById('ms-sd').checked,
+            shuffleQuestions: document.getElementById('ms-sq').checked,
+            shuffleOptions: document.getElementById('ms-so').checked
+          }
         }) });
         db.sessions.unshift(created); closeModal(); renderSessionsView(document.getElementById('content-area')); toast('已发布场次');
       } catch (err) { toast(err.message, true); }

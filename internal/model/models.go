@@ -103,9 +103,12 @@ type Paper struct {
 }
 
 type ProctorConfig struct {
-	Fullscreen   bool `json:"fullscreen"`
-	DetectSwitch bool `json:"detectSwitch"`
-	DisableCopy  bool `json:"disableCopy"`
+	Fullscreen       bool `json:"fullscreen"`
+	DetectSwitch     bool `json:"detectSwitch"`
+	DisableCopy      bool `json:"disableCopy"`
+	ShuffleQuestions bool `json:"shuffleQuestions"` // default false
+	ShuffleOptions   bool `json:"shuffleOptions"`   // default false
+	SingleDevice     bool `json:"singleDevice"`     // kick previous device on re-login
 }
 
 type ExamSession struct {
@@ -145,6 +148,9 @@ type Attempt struct {
 	GradingStatus      string             `json:"gradingStatus"` // pending | graded
 	Source             string             `json:"source,omitempty"`     // online | paper_scan
 	ScanImages         map[string]string  `json:"scanImages,omitempty"` // qID -> cropped image URL
+	LastHeartbeat      *time.Time         `json:"lastHeartbeat,omitempty"`
+	WarningMsg         string             `json:"warningMsg,omitempty"`
+	ForceSubmitted     bool               `json:"forceSubmitted,omitempty"`
 }
 
 type User struct {

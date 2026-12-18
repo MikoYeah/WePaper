@@ -94,16 +94,22 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/sessions", s.requireAdmin(s.handleListSessions))
 	mux.HandleFunc("POST /api/sessions", s.requireAdmin(s.handleCreateSession))
+	mux.HandleFunc("GET /api/sessions/{id}/monitor", s.requireAdmin(s.handleSessionMonitor))
+	mux.HandleFunc("POST /api/sessions/{id}/force-submit-all", s.requireAdmin(s.handleForceSubmitAll))
 	mux.HandleFunc("PATCH /api/sessions/{id}/status", s.requireAdmin(s.handleUpdateSessionStatus))
 	mux.HandleFunc("DELETE /api/sessions/{id}", s.requireAdmin(s.handleDeleteSession))
 
 	mux.HandleFunc("GET /api/attempts", s.requireAdmin(s.handleListAttempts))
 	mux.HandleFunc("PUT /api/attempts/{id}/grade", s.requireAdmin(s.handleGradeAttempt))
+	mux.HandleFunc("POST /api/attempts/{id}/warn", s.requireAdmin(s.handleWarnAttempt))
+	mux.HandleFunc("POST /api/attempts/{id}/extend", s.requireAdmin(s.handleExtendAttempt))
+	mux.HandleFunc("POST /api/attempts/{id}/force-submit", s.requireAdmin(s.handleForceSubmitAttempt))
 	mux.HandleFunc("GET /api/attempts/export.csv", s.requireAdmin(s.handleExportCSV))
 
 	// Public Candidate Exam API (strictly sanitized — never returns answers/analysis)
 	mux.HandleFunc("GET /api/exam/{code}", s.handleExamInfo)
 	mux.HandleFunc("POST /api/exam/{code}/start", s.handleExamStart)
+	mux.HandleFunc("POST /api/exam/attempts/{token}/heartbeat", s.handleExamHeartbeat)
 	mux.HandleFunc("PATCH /api/exam/attempts/{token}/answer", s.handleExamSaveAnswer)
 	mux.HandleFunc("POST /api/exam/attempts/{token}/proctor", s.handleExamProctorEvent)
 	mux.HandleFunc("POST /api/exam/attempts/{token}/submit", s.handleExamSubmit)

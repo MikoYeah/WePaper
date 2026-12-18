@@ -264,7 +264,8 @@
           showResult(data.objectiveScore, '你已完成本次作答，无需重复交卷。');
           return;
         }
-        state = { ...data, flagged: new Set() };
+        state = { ...data, flagged: new Set(), lastWarning: '' };
+        applyOptionalShuffle();
         if (state.proctor?.disableCopy) {
           document.addEventListener('copy', ev => ev.preventDefault());
           document.addEventListener('contextmenu', ev => ev.preventDefault());
@@ -277,10 +278,91 @@
         renderQuestions();
         updateNavGrid();
         startTimer();
+        startHeartbeat();
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
       }
+    }
+
+    function seededRand(seedStr) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return () => { h += 0x6D2B79F5; let t = Math.imul(h ^ (h >>> 15), 1 | h); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    }
+
+    function applyOptionalShuffle() {
+      const rnd = seededRand(String(state.studentNo || '') + ':' + String(state.paperTitle || ''));
+      if (state.proctor?.shuffleQuestions) {
+        const arr = [...state.questions];
+        for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+        state.questions = arr;
+      }
+      state.questions.forEach(q => {
+        if ((q.type === 'single' || q.type === 'multiple') && (q.options || []).length > 1) {
+          const pairs = q.options.map((text, i) => ({ text, code: String.fromCharCode(65 + i) }));
+          if (state.proctor?.shuffleOptions) {
+            for (let i = pairs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
+          }
+          q._optPairs = pairs;
+        }
+      });
+    }
+
+    let hbTimerId = null;
+    function startHeartbeat() {
+      clearInterval(hbTimerId);
+      const ping = async () => {
+        if (!state || !state.token) return;
+        try {
+          const res = await fetch(`/api/exam/attempts/${state.token}/heartbeat`, { method: 'POST' });
+          const data = await res.json();
+          if (res.status === 409 || data.kicked) {
+            handleKickedOut(data.error || '您的账号已在另一台设备登录，当前考场已自动下线');
+            return;
+          }
+          if (!res.ok) return;
+          if (data.status === 'submitted') {
+            clearInterval(timerId); clearInterval(hbTimerId);
+            showResult(data.objectiveScore, data.forceSubmitted ? '监考老师已执行强制收卷，你的作答已自动保存并评分。' : '考卷已提交。');
+            return;
+          }
+          if (typeof data.remainingSec === 'number' && Math.abs(data.remainingSec - state.remainingSec) > 8) {
+            state.remainingSec = data.remainingSec;
+          }
+          if (data.warningMsg && data.warningMsg !== state.lastWarning) {
+            state.lastWarning = data.warningMsg;
+            showProctorWarningBanner(data.warningMsg);
+          }
+        } catch {}
+      };
+      ping();
+      hbTimerId = setInterval(ping, 5000);
+    }
+
+    function handleKickedOut(msg) {
+      clearInterval(timerId);
+      clearInterval(hbTimerId);
+      state = null;
+      document.getElementById('exam-view').innerHTML = `
+        <div class="min-h-screen flex items-center justify-center p-4">
+          <div class="max-w-sm w-full bg-white border border-[#E5E4DF] rounded-lg p-6 text-center space-y-3 shadow-sm">
+            <div class="text-base font-semibold text-[#B93829]">已在新设备登录 · 当前考场已下线</div>
+            <p class="text-xs text-zinc-500 leading-relaxed">${escapeAttr(msg)}</p>
+            <button onclick="location.reload()" class="px-4 py-2 rounded-md bg-zinc-900 text-white text-xs font-medium">重新验证入场</button>
+          </div>
+        </div>`;
+    }
+
+    function showProctorWarningBanner(msg) {
+      let el = document.getElementById('proctor-warn-banner');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'proctor-warn-banner';
+        el.className = 'fixed top-14 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] bg-[#B93829] text-white px-4 py-3 rounded-lg shadow-xl flex items-center justify-between gap-3 text-xs';
+        document.body.appendChild(el);
+      }
+      el.innerHTML = `<div><div class="font-semibold mb-0.5">监考老师提醒</div><div>${escapeAttr(msg)}</div></div><button onclick="this.parentElement.remove()" class="px-2.5 py-1 rounded bg-white/20 hover:bg-white/30 shrink-0">知道了</button>`;
     }
 
     function startTimer() {
@@ -349,16 +431,18 @@
 
         let inp = '';
         if (q.type === 'single' || q.type === 'true_false') {
-          inp = `<div class="space-y-1.5 mt-3">${q.options.map((o,i) => {
-            const c = q.type === 'true_false' ? o : String.fromCharCode(65 + i);
+          const pairs = q._optPairs || q.options.map((text, i) => ({ text, code: q.type === 'true_false' ? text : String.fromCharCode(65 + i) }));
+          inp = `<div class="space-y-1.5 mt-3">${pairs.map((p, i) => {
+            const c = p.code, disp = q.type === 'true_false' ? p.text : String.fromCharCode(65 + i);
             const chk = val === c;
-            return `<label class="flex items-center gap-2.5 p-2.5 rounded-md border cursor-pointer ${chk ? 'border-zinc-900 bg-[#F1F0EC]' : 'border-[#E5E4DF] hover:border-zinc-400'}"><input type="radio" name="q_${q.id}" value="${c}" ${chk?'checked':''} onchange="onAnswer(${q.id}, this.value, true)" class="accent-zinc-900"/><span>${q.type==='true_false'?o:`<strong class="font-mono mr-1">${c}.</strong>${formatMath(o)}`}</span></label>`;
+            return `<label class="flex items-center gap-2.5 p-2.5 rounded-md border cursor-pointer ${chk ? 'border-zinc-900 bg-[#F1F0EC]' : 'border-[#E5E4DF] hover:border-zinc-400'}"><input type="radio" name="q_${q.id}" value="${c}" ${chk?'checked':''} onchange="onAnswer(${q.id}, this.value, true)" class="accent-zinc-900"/><span>${q.type==='true_false'?p.text:`<strong class="font-mono mr-1">${disp}.</strong>${formatMath(p.text)}`}</span></label>`;
           }).join('')}</div>`;
         } else if (q.type === 'multiple') {
           const sel = val ? val.split(',') : [];
-          inp = `<div class="space-y-1.5 mt-3">${q.options.map((o,i) => {
-            const c = String.fromCharCode(65 + i), chk = sel.includes(c);
-            return `<label class="flex items-center gap-2.5 p-2.5 rounded-md border cursor-pointer ${chk ? 'border-zinc-900 bg-[#F1F0EC]' : 'border-[#E5E4DF] hover:border-zinc-400'}"><input type="checkbox" ${chk?'checked':''} onchange="onMulti(${q.id}, '${c}', this.checked)" class="accent-zinc-900"/><span><strong class="font-mono mr-1">${c}.</strong>${formatMath(o)}</span></label>`;
+          const pairs = q._optPairs || q.options.map((text, i) => ({ text, code: String.fromCharCode(65 + i) }));
+          inp = `<div class="space-y-1.5 mt-3">${pairs.map((p, i) => {
+            const c = p.code, disp = String.fromCharCode(65 + i), chk = sel.includes(c);
+            return `<label class="flex items-center gap-2.5 p-2.5 rounded-md border cursor-pointer ${chk ? 'border-zinc-900 bg-[#F1F0EC]' : 'border-[#E5E4DF] hover:border-zinc-400'}"><input type="checkbox" ${chk?'checked':''} onchange="onMulti(${q.id}, '${c}', this.checked)" class="accent-zinc-900"/><span><strong class="font-mono mr-1">${disp}.</strong>${formatMath(p.text)}</span></label>`;
           }).join('')}</div>`;
         } else if (q.type === 'fill' && !hasInlineBlanks) {
           inp = `<input value="${escapeAttr(val)}" oninput="onAnswer(${q.id}, this.value, false)" placeholder="输入答案" class="mt-3 w-full sm:w-72 rounded-md border border-[#E5E4DF] bg-[#F8F8F6] px-3 py-2 text-sm focus:outline-none focus:border-zinc-900"/>`;

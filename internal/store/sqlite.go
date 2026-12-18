@@ -170,6 +170,9 @@ CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE attempts ADD COLUMN override_scores_json TEXT NOT NULL DEFAULT '{}'`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE attempts ADD COLUMN source TEXT NOT NULL DEFAULT 'online'`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE attempts ADD COLUMN scan_images_json TEXT NOT NULL DEFAULT '{}'`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE attempts ADD COLUMN last_heartbeat DATETIME`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE attempts ADD COLUMN warning_msg TEXT NOT NULL DEFAULT ''`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE attempts ADD COLUMN force_submitted INTEGER NOT NULL DEFAULT 0`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE questions ADD COLUMN audio_url TEXT NOT NULL DEFAULT ''`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE questions ADD COLUMN audio_limit INTEGER NOT NULL DEFAULT 0`)
 	return nil
@@ -480,8 +483,10 @@ func (s *SQLiteStore) DeleteSession(ctx context.Context, id int64) error {
 
 // --- Attempts ---
 
+const attemptSelectCols = `id, token, session_id, paper_id, student_name, student_no, status, started_at, deadline_at, submitted_at, answers_json, objective_score, override_scores_json, subjective_scores_json, subjective_comments_json, switch_count, proctor_events_json, grading_status, source, scan_images_json, last_heartbeat, warning_msg, force_submitted`
+
 func (s *SQLiteStore) ListAttempts(ctx context.Context) ([]model.Attempt, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, token, session_id, paper_id, student_name, student_no, status, started_at, deadline_at, submitted_at, answers_json, objective_score, override_scores_json, subjective_scores_json, subjective_comments_json, switch_count, proctor_events_json, grading_status, source, scan_images_json FROM attempts ORDER BY id DESC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+attemptSelectCols+` FROM attempts ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -499,7 +504,7 @@ func (s *SQLiteStore) ListAttempts(ctx context.Context) ([]model.Attempt, error)
 }
 
 func (s *SQLiteStore) GetAttempt(ctx context.Context, id int64) (*model.Attempt, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, token, session_id, paper_id, student_name, student_no, status, started_at, deadline_at, submitted_at, answers_json, objective_score, override_scores_json, subjective_scores_json, subjective_comments_json, switch_count, proctor_events_json, grading_status, source, scan_images_json FROM attempts WHERE id=?`, id)
+	row := s.db.QueryRowContext(ctx, `SELECT `+attemptSelectCols+` FROM attempts WHERE id=?`, id)
 	a, err := scanAttempt(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -508,7 +513,7 @@ func (s *SQLiteStore) GetAttempt(ctx context.Context, id int64) (*model.Attempt,
 }
 
 func (s *SQLiteStore) GetAttemptByToken(ctx context.Context, token string) (*model.Attempt, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, token, session_id, paper_id, student_name, student_no, status, started_at, deadline_at, submitted_at, answers_json, objective_score, override_scores_json, subjective_scores_json, subjective_comments_json, switch_count, proctor_events_json, grading_status, source, scan_images_json FROM attempts WHERE token=?`, token)
+	row := s.db.QueryRowContext(ctx, `SELECT `+attemptSelectCols+` FROM attempts WHERE token=?`, token)
 	a, err := scanAttempt(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -517,7 +522,7 @@ func (s *SQLiteStore) GetAttemptByToken(ctx context.Context, token string) (*mod
 }
 
 func (s *SQLiteStore) FindAttemptByStudent(ctx context.Context, sessionID int64, studentNo string) (*model.Attempt, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, token, session_id, paper_id, student_name, student_no, status, started_at, deadline_at, submitted_at, answers_json, objective_score, override_scores_json, subjective_scores_json, subjective_comments_json, switch_count, proctor_events_json, grading_status, source, scan_images_json FROM attempts WHERE session_id=? AND student_no=? ORDER BY id DESC LIMIT 1`, sessionID, strings.TrimSpace(studentNo))
+	row := s.db.QueryRowContext(ctx, `SELECT `+attemptSelectCols+` FROM attempts WHERE session_id=? AND student_no=? ORDER BY id DESC LIMIT 1`, sessionID, strings.TrimSpace(studentNo))
 	a, err := scanAttempt(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -671,9 +676,10 @@ func scanSession(sc scanner) (model.ExamSession, error) {
 
 func scanAttempt(sc scanner) (model.Attempt, error) {
 	var a model.Attempt
-	var subAt sql.NullTime
+	var subAt, lastHB sql.NullTime
 	var ansRaw, ovRaw, subSRaw, subCRaw, evRaw, scanRaw string
-	err := sc.Scan(&a.ID, &a.Token, &a.SessionID, &a.PaperID, &a.StudentName, &a.StudentNo, &a.Status, &a.StartedAt, &a.DeadlineAt, &subAt, &ansRaw, &a.ObjectiveScore, &ovRaw, &subSRaw, &subCRaw, &a.SwitchCount, &evRaw, &a.GradingStatus, &a.Source, &scanRaw)
+	var forceInt int
+	err := sc.Scan(&a.ID, &a.Token, &a.SessionID, &a.PaperID, &a.StudentName, &a.StudentNo, &a.Status, &a.StartedAt, &a.DeadlineAt, &subAt, &ansRaw, &a.ObjectiveScore, &ovRaw, &subSRaw, &subCRaw, &a.SwitchCount, &evRaw, &a.GradingStatus, &a.Source, &scanRaw, &lastHB, &a.WarningMsg, &forceInt)
 	if err != nil {
 		return a, err
 	}
@@ -681,6 +687,11 @@ func scanAttempt(sc scanner) (model.Attempt, error) {
 		t := subAt.Time
 		a.SubmittedAt = &t
 	}
+	if lastHB.Valid {
+		t := lastHB.Time
+		a.LastHeartbeat = &t
+	}
+	a.ForceSubmitted = forceInt != 0
 	_ = json.Unmarshal([]byte(ansRaw), &a.Answers)
 	_ = json.Unmarshal([]byte(ovRaw), &a.OverrideScores)
 	_ = json.Unmarshal([]byte(subSRaw), &a.SubjectiveScores)

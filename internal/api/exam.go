@@ -108,6 +108,12 @@ func (s *Server) handleExamStart(w http.ResponseWriter, r *http.Request) {
 			"submittedAt":      attempt.SubmittedAt,
 		})
 		return
+	} else {
+		// Single-device kick: rotate token on re-login so any previous device is automatically logged out
+		newTok := auth.RandomToken(20)
+		if err := s.store.RotateAttemptToken(ctx, attempt.ID, newTok); err == nil {
+			attempt.Token = newTok
+		}
 	}
 
 	// Build strictly sanitized question list (NO Answer, NO Analysis!)
@@ -171,7 +177,10 @@ func (s *Server) handleExamSaveAnswer(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	attempt, err := s.store.GetAttemptByToken(ctx, token)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "答题会话不存在")
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"kicked": true,
+			"error":  "您的准考证号已在另一台设备登录，当前考场已自动下线",
+		})
 		return
 	}
 	if attempt.Status != "in_progress" {
@@ -218,7 +227,10 @@ func (s *Server) handleExamSubmit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	attempt, err := s.store.GetAttemptByToken(ctx, token)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "答题会话不存在")
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"kicked": true,
+			"error":  "您的准考证号已在另一台设备登录，当前考场已自动下线",
+		})
 		return
 	}
 	if attempt.Status == "submitted" {

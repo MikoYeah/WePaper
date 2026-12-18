@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/MikoYeah/WePaper/internal/model"
 )
@@ -54,6 +55,11 @@ type Store interface {
 	AppendProctorEvent(ctx context.Context, token string, ev model.ProctorEvent) (int, error)
 	SubmitAttempt(ctx context.Context, a *model.Attempt) error
 	SaveGrading(ctx context.Context, id int64, objectiveScore *float64, overrideScores map[string]float64, scores map[string]float64, comments map[string]string, gradingStatus string) error
+	RotateAttemptToken(ctx context.Context, id int64, newToken string) error
+	TouchAttemptHeartbeat(ctx context.Context, token string) error
+	SetAttemptWarning(ctx context.Context, id int64, msg string) error
+	ExtendAttemptDeadline(ctx context.Context, id int64, newDeadline time.Time) error
+	MarkAttemptForceSubmitted(ctx context.Context, id int64) error
 
 	// Users & RBAC
 	ListUsers(ctx context.Context) ([]model.User, error)
