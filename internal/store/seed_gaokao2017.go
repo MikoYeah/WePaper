@@ -93,7 +93,7 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	}
 	mathPaper, mathQs, err := buildPaper(
 		"理科数学",
-		"2017年普通高等学校招生全国统一考试",
+		"河南省 2017 年普通高等学校招生全国统一考试",
 		"locked", 120, "8K", "", mathSpecs,
 	)
 	if err != nil {
@@ -103,7 +103,7 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	// 2. 语文（22题 · 满分 150 分 · 150 分钟）
 	if _, _, err := buildPaper(
 		"语  文",
-		"2017年普通高等学校招生全国统一考试",
+		"河南省 2017 年普通高等学校招生全国统一考试",
 		"locked", 150, "8K", "", gaokao2017ChineseSpecs(),
 	); err != nil {
 		return err
@@ -112,7 +112,7 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	// 3. 英语（39题 · 满分 150 分 · 120 分钟）
 	if _, _, err := buildPaper(
 		"英  语",
-		"2017年普通高等学校招生全国统一考试",
+		"河南省 2017 年普通高等学校招生全国统一考试",
 		"locked", 120, "8K", "", gaokao2017EnglishSpecs(),
 	); err != nil {
 		return err
@@ -121,7 +121,7 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	// 4. 理科综合能力测试（35题 · 满分 300 分 · 150 分钟）
 	if _, _, err := buildPaper(
 		"理科综合能力测试",
-		"2017年普通高等学校招生全国统一考试",
+		"河南省 2017 年普通高等学校招生全国统一考试",
 		"locked", 150, "8K", "可能用到的相对原子质量：H 1  C 12  N 14  O 16  S 32  Cl 35.5  K 39  Ti 48  Fe 56  I 127", gaokao2017ScienceSpecs(),
 	); err != nil {
 		return err
@@ -130,7 +130,7 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	// 5. 文科综合能力测试（43题 · 满分 300 分 · 150 分钟）
 	if _, _, err := buildPaper(
 		"文科综合能力测试",
-		"2017年普通高等学校招生全国统一考试",
+		"河南省 2017 年普通高等学校招生全国统一考试",
 		"locked", 150, "8K", "", gaokao2017ArtsSpecs(),
 	); err != nil {
 		return err
