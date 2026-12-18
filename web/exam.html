@@ -6,9 +6,15 @@
   <title>WePaper — 在线考场</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <style>
     body { background: #F8F8F6; color: #18181B; font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
     .tnum { font-variant-numeric: tabular-nums; }
+    .q-stem-img { display: block; max-width: 100%; max-height: 260px; margin: 8px auto; border-radius: 4px; object-fit: contain; }
+    .q-md-table { border-collapse: collapse; margin: 8px 0; font-size: 0.92em; width: 100%; }
+    .q-md-table th, .q-md-table td { border: 1px solid #71717A; padding: 4px 8px; text-align: center; }
+    .q-md-table th { background: #F4F3EE; font-weight: 600; }
     .math-inline { font-family: 'Times New Roman', Georgia, serif; font-style: italic; padding: 0 1.5px; }
     .math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.82em; line-height: 1.05; margin: 0 2px; font-style: normal; }
     .math-frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 2px; }
@@ -142,29 +148,63 @@
       return String(s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     }
 
+    const audioPlayCounts = {};
+    function onAudioEnded(qid, limit) {
+      if (!limit) return;
+      audioPlayCounts[qid] = (audioPlayCounts[qid] || 0) + 1;
+      const badge = document.getElementById(`audio-cnt-${qid}`);
+      const left = Math.max(0, limit - audioPlayCounts[qid]);
+      if (badge) badge.textContent = left > 0 ? `剩余可播 ${left} 次` : '播放次数已用完';
+      if (left <= 0) {
+        const el = document.getElementById(`audio-el-${qid}`);
+        if (el) { el.controls = false; el.style.opacity = '0.4'; }
+      }
+    }
+
+    function renderLatex(expr, displayMode) {
+      if (window.katex && typeof window.katex.renderToString === 'function') {
+        try { return window.katex.renderToString(expr.trim(), { throwOnError: false, displayMode: !!displayMode, strict: false }); } catch {}
+      }
+      let c = expr
+        .replace(/\\text\{([^}]+)\}/g, '<span style="font-style:normal">$1</span>')
+        .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
+        .replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>')
+        .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '<span class="math-frac"><span>$1</span><span>$2</span></span>')
+        .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
+        .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±').replace(/\\cdot/g, '·')
+        .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\neq/g, '≠')
+        .replace(/\\in/g, '∈').replace(/\\cap/g, '∩').replace(/\\cup/g, '∪').replace(/\\emptyset/g, '∅')
+        .replace(/\\parallel/g, '∥').replace(/\\perp/g, '⊥').replace(/\\angle/g, '∠').replace(/\\triangle/g, '△')
+        .replace(/\\pi/g, 'π').replace(/\\theta/g, 'θ').replace(/\\varphi/g, 'φ').replace(/\\mu/g, 'μ').replace(/\\sigma/g, 'σ')
+        .replace(/\\Omega/g, 'Ω').replace(/\\Delta/g, 'Δ').replace(/\\alpha/g, 'α').replace(/\\beta/g, 'β').replace(/\\gamma/g, 'γ')
+        .replace(/\\rightleftharpoons/g, '⇌').replace(/\\to/g, '→').replace(/\\approx/g, '≈').replace(/\\sim/g, '~')
+        .replace(/\\infty/g, '∞').replace(/\\dots/g, '…').replace(/\\circ/g, '°')
+        .replace(/\\log/g, 'log').replace(/\\ln/g, 'ln').replace(/\\sin/g, 'sin').replace(/\\cos/g, 'cos')
+        .replace(/\\\{/g, '{').replace(/\\\}/g, '}')
+        .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-z0-9])/gi, '<sup>$1</sup>')
+        .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([a-z0-9])/gi, '<sub>$1</sub>');
+      return `<span class="math-inline">${c}</span>`;
+    }
+
     function formatMath(str) {
       if (!str) return '';
-      return String(str).replace(/\$([^$]+)\$/g, (_, expr) => {
-        let c = expr
-          .replace(/\\text\{([^}]+)\}/g, '<span style="font-style:normal">$1</span>')
-          .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
-          .replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>')
-          .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '<span class="math-frac"><span>$1</span><span>$2</span></span>')
-          .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
-          .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±').replace(/\\cdot/g, '·')
-          .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\neq/g, '≠')
-          .replace(/\\in/g, '∈').replace(/\\cap/g, '∩').replace(/\\cup/g, '∪').replace(/\\emptyset/g, '∅')
-          .replace(/\\parallel/g, '∥').replace(/\\perp/g, '⊥').replace(/\\angle/g, '∠').replace(/\\triangle/g, '△')
-          .replace(/\\pi/g, 'π').replace(/\\theta/g, 'θ').replace(/\\varphi/g, 'φ').replace(/\\mu/g, 'μ').replace(/\\sigma/g, 'σ')
-          .replace(/\\Omega/g, 'Ω').replace(/\\Delta/g, 'Δ').replace(/\\alpha/g, 'α').replace(/\\beta/g, 'β').replace(/\\gamma/g, 'γ')
-          .replace(/\\rightleftharpoons/g, '⇌').replace(/\\to/g, '→').replace(/\\approx/g, '≈').replace(/\\sim/g, '~')
-          .replace(/\\infty/g, '∞').replace(/\\dots/g, '…').replace(/\\circ/g, '°')
-          .replace(/\\log/g, 'log').replace(/\\ln/g, 'ln').replace(/\\sin/g, 'sin').replace(/\\cos/g, 'cos')
-          .replace(/\\\{/g, '{').replace(/\\\}/g, '}')
-          .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-z0-9])/gi, '<sup>$1</sup>')
-          .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([a-z0-9])/gi, '<sub>$1</sub>');
-        return `<span class="math-inline">${c}</span>`;
-      });
+      let s = String(str);
+      s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => `<img src="${url}" alt="${escapeAttr(alt)}" class="q-stem-img" />`);
+      if (s.includes('|')) {
+        const lines = s.split('\n'); let out = [], i = 0;
+        while (i < lines.length) {
+          if (lines[i].trim().startsWith('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i+1])) {
+            const hdr = lines[i].trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim()); i += 2;
+            const rows = [];
+            while (i < lines.length && lines[i].trim().startsWith('|')) { rows.push(lines[i].trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim())); i++; }
+            out.push(`<table class="q-md-table"><thead><tr>${hdr.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+          } else { out.push(lines[i]); i++; }
+        }
+        s = out.join('\n');
+      }
+      s = s.replace(/\$\$([^$]+)\$\$/g, (_, expr) => renderLatex(expr, true));
+      s = s.replace(/\$([^$]+)\$/g, (_, expr) => renderLatex(expr, false));
+      return s;
     }
 
     function splitBlanks(val) {
@@ -303,7 +343,8 @@
         const val = state.answers[String(q.id)] || '';
         const flg = state.flagged.has(q.id);
         const hasInlineBlanks = q.type === 'fill' && /_{3,}/.test(q.content);
-        const stemHtml = hasInlineBlanks ? renderFillStem(q) : formatMath(q.content);
+        const audioHtml = q.audioUrl ? `<div class="mb-2.5 p-2 rounded bg-[#F8F8F6] border border-[#E5E4DF] flex items-center justify-between gap-3"><audio id="audio-el-${q.id}" controls onended="onAudioEnded(${q.id}, ${q.audioLimit||0})" src="${q.audioUrl}" class="h-8 flex-1"></audio><span id="audio-cnt-${q.id}" class="text-[11px] font-mono text-zinc-500 shrink-0">${q.audioLimit ? `限播 ${q.audioLimit} 次` : '听力音频'}</span></div>` : '';
+        const stemHtml = audioHtml + (hasInlineBlanks ? renderFillStem(q) : formatMath(q.content));
 
         let inp = '';
         if (q.type === 'single' || q.type === 'true_false') {

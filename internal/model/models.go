@@ -15,6 +15,9 @@ type Settings struct {
 	SwitchAlertLimit int    `json:"switchAlertLimit"`
 	ShowScoreAfter   bool   `json:"showScoreAfter"`
 	WebhookURL       string `json:"webhookUrl"`
+	VisionAPIURL     string `json:"visionApiUrl,omitempty"`
+	VisionAPIKey     string `json:"visionApiKey,omitempty"`
+	VisionModel      string `json:"visionModel,omitempty"`
 }
 
 type Question struct {
@@ -26,6 +29,8 @@ type Question struct {
 	Analysis   string    `json:"analysis"`
 	Difficulty int       `json:"difficulty"` // 1..5
 	Tags       []string  `json:"tags"`
+	AudioURL   string    `json:"audioUrl,omitempty"`
+	AudioLimit int       `json:"audioLimit,omitempty"` // 0 = unlimited
 	CreatedAt  time.Time `json:"createdAt"`
 	UpdatedAt  time.Time `json:"updatedAt"`
 }
@@ -39,6 +44,8 @@ type PublicQuestion struct {
 	Section    string   `json:"section"`
 	Score      float64  `json:"score"`
 	BlankLines int      `json:"blankLines"`
+	AudioURL   string   `json:"audioUrl,omitempty"`
+	AudioLimit int      `json:"audioLimit,omitempty"`
 }
 
 type PaperLayout struct {
@@ -136,6 +143,67 @@ type Attempt struct {
 	SwitchCount        int                `json:"switchCount"`
 	ProctorEvents      []ProctorEvent     `json:"proctorEvents"`
 	GradingStatus      string             `json:"gradingStatus"` // pending | graded
+	Source             string             `json:"source,omitempty"`     // online | paper_scan
+	ScanImages         map[string]string  `json:"scanImages,omitempty"` // qID -> cropped image URL
+}
+
+type User struct {
+	ID           int64     `json:"id"`
+	Username     string    `json:"username"`
+	DisplayName  string    `json:"displayName"`
+	PasswordHash string    `json:"-"`
+	Role         string    `json:"role"`     // admin | teacher | grader
+	Subjects     []string  `json:"subjects"` // e.g., ["数学","理综"]
+	Active       bool      `json:"active"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type ClassGroup struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	Grade       string    `json:"grade"`
+	HeadTeacher string    `json:"headTeacher"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+type Student struct {
+	ID        int64     `json:"id"`
+	ClassID   int64     `json:"classId"`
+	StudentNo string    `json:"studentNo"`
+	Name      string    `json:"name"`
+	Gender    string    `json:"gender"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type QuestionStat struct {
+	QuestionID int64   `json:"questionId"`
+	Num        int     `json:"num"`
+	Type       string  `json:"type"`
+	Section    string  `json:"section"`
+	Content    string  `json:"content"`
+	MaxScore   float64 `json:"maxScore"`
+	AvgScore   float64 `json:"avgScore"`
+	Accuracy   float64 `json:"accuracy"` // 0..100
+	WrongCount int     `json:"wrongCount"`
+}
+
+type ScoreBucket struct {
+	Label string `json:"label"`
+	Count int    `json:"count"`
+}
+
+type PaperAnalytics struct {
+	PaperID       int64          `json:"paperId"`
+	PaperTitle    string         `json:"paperTitle"`
+	FullScore     float64        `json:"fullScore"`
+	AttemptCount  int            `json:"attemptCount"`
+	AvgScore      float64        `json:"avgScore"`
+	MaxScore      float64        `json:"maxScore"`
+	MinScore      float64        `json:"minScore"`
+	PassRate      float64        `json:"passRate"`      // >= 60%
+	ExcellentRate float64        `json:"excellentRate"` // >= 85%
+	Buckets       []ScoreBucket  `json:"buckets"`
+	QuestionStats []QuestionStat `json:"questionStats"`
 }
 
 func (a *Attempt) TotalScore() float64 {

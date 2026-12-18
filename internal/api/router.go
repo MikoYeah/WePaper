@@ -65,6 +65,32 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/papers/{id}", s.requireAdmin(s.handleDeletePaper))
 	mux.HandleFunc("GET /api/papers/{id}/typst", s.requireAdmin(s.handleExportTypst))
 	mux.HandleFunc("GET /api/papers/{id}/pdf", s.requireAdmin(s.handleExportPDF))
+	mux.HandleFunc("GET /api/papers/{id}/answersheet/typst", s.requireAdmin(s.handleExportAnswerSheetTypst))
+	mux.HandleFunc("GET /api/papers/{id}/answersheet/pdf", s.requireAdmin(s.handleExportAnswerSheetPDF))
+	mux.HandleFunc("GET /api/papers/{id}/analytics", s.requireAdmin(s.handlePaperAnalytics))
+
+	// Media upload & public serving (images for stems/OMR crops, audio for listening)
+	mux.HandleFunc("POST /api/media/upload", s.requireAdmin(s.handleMediaUpload))
+	mux.HandleFunc("GET /media/{name}", s.handleServeMedia)
+
+	// Vision / OCR exam photo import & OMR scanned answer-sheet submission
+	mux.HandleFunc("POST /api/import/ocr", s.requireAdmin(s.handleImportOCR))
+	mux.HandleFunc("POST /api/omr/submit", s.requireAdmin(s.handleOMRSubmit))
+
+	// Users & RBAC (Admin only for mutations)
+	mux.HandleFunc("GET /api/users", s.requireAdmin(s.handleListUsers))
+	mux.HandleFunc("POST /api/users", s.requireRole("admin", s.handleCreateUser))
+	mux.HandleFunc("PUT /api/users/{id}", s.requireRole("admin", s.handleUpdateUser))
+	mux.HandleFunc("DELETE /api/users/{id}", s.requireRole("admin", s.handleDeleteUser))
+
+	// Classes & Students Roster
+	mux.HandleFunc("GET /api/classes", s.requireAdmin(s.handleListClasses))
+	mux.HandleFunc("POST /api/classes", s.requireAdmin(s.handleCreateClass))
+	mux.HandleFunc("DELETE /api/classes/{id}", s.requireAdmin(s.handleDeleteClass))
+	mux.HandleFunc("GET /api/students", s.requireAdmin(s.handleListStudents))
+	mux.HandleFunc("POST /api/students", s.requireAdmin(s.handleCreateStudent))
+	mux.HandleFunc("POST /api/students/import", s.requireAdmin(s.handleBulkImportStudents))
+	mux.HandleFunc("DELETE /api/students/{id}", s.requireAdmin(s.handleDeleteStudent))
 
 	mux.HandleFunc("GET /api/sessions", s.requireAdmin(s.handleListSessions))
 	mux.HandleFunc("POST /api/sessions", s.requireAdmin(s.handleCreateSession))
@@ -113,6 +139,21 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.auth.IsAuthenticated(r) {
 			writeError(w, http.StatusUnauthorized, "未登录或会话已过期")
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (s *Server) requireRole(role string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, ok := s.auth.ClaimsFromRequest(r)
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "未登录或会话已过期")
+			return
+		}
+		if claims.Role != role && claims.Role != "admin" {
+			writeError(w, http.StatusForbidden, "当前账号无此操作权限")
 			return
 		}
 		next(w, r)

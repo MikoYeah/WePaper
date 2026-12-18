@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MikoYeah/WePaper/internal/auth"
 	"github.com/MikoYeah/WePaper/internal/importer"
 	"github.com/MikoYeah/WePaper/internal/model"
 	"github.com/MikoYeah/WePaper/internal/store"
@@ -18,26 +19,42 @@ import (
 // --- Auth ---
 
 func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
+	claims, ok := s.auth.ClaimsFromRequest(r)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"authenticated":  s.auth.IsAuthenticated(r),
+		"authenticated":  ok,
+		"user":           claims,
 		"typstAvailable": s.compiler.Available(),
 	})
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var body struct {
+		Username string `json:"username"`
 		Password string `json:"password"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
-	if !s.auth.VerifyPassword(body.Password) {
-		writeError(w, http.StatusUnauthorized, "管理员密码错误")
+	username := strings.TrimSpace(body.Username)
+	if username == "" {
+		username = "admin"
+	}
+	// Primary admin password override from WEPAPER_ADMIN_PASSWORD always works for "admin"
+	if strings.EqualFold(username, "admin") && s.auth.VerifyPassword(body.Password) {
+		claims := auth.Claims{UserID: 1, Username: "admin", DisplayName: "教务管理员", Role: "admin", Subjects: []string{"全学科"}}
+		s.auth.SetCookieFor(w, r, claims)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "user": claims})
 		return
 	}
-	s.auth.SetCookie(w, r)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	u, err := s.store.GetUserByUsername(r.Context(), username)
+	if err != nil || !u.Active || !auth.CheckPassword(body.Password, u.PasswordHash) {
+		writeError(w, http.StatusUnauthorized, "账号或密码错误")
+		return
+	}
+	claims := auth.Claims{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Role: u.Role, Subjects: u.Subjects}
+	s.auth.SetCookieFor(w, r, claims)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "user": claims})
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -74,12 +91,20 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	users, _ := s.store.ListUsers(ctx)
+	classes, _ := s.store.ListClasses(ctx)
+	students, _ := s.store.ListStudents(ctx, 0)
+	currentUser, _ := s.auth.ClaimsFromRequest(r)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"settings":       settings,
 		"questions":      questions,
 		"papers":         papers,
 		"sessions":       sessions,
 		"attempts":       attempts,
+		"users":          users,
+		"classes":        classes,
+		"students":       students,
+		"currentUser":    currentUser,
 		"typstAvailable": s.compiler.Available(),
 	})
 }

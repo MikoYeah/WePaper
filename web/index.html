@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -127,6 +129,10 @@
     .math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.82em; line-height: 1.05; margin: 0 2px; font-style: normal; }
     .math-frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 2px; }
     .math-frac > span:last-child { padding: 0 2px; }
+    .q-stem-img { display: block; max-width: 100%; max-height: 220px; margin: 6px auto; border-radius: 3px; object-fit: contain; }
+    .q-md-table { border-collapse: collapse; margin: 6px 0; font-size: 0.92em; width: 100%; }
+    .q-md-table th, .q-md-table td { border: 1px solid #52525B; padding: 3px 7px; text-align: center; }
+    .q-md-table th { background: rgba(113,113,122,0.08); font-weight: 600; }
     .drag-over { border-color: #18181B !important; background-color: rgba(24,24,27,0.03) !important; }
     .dark .drag-over { border-color: #E4E4E7 !important; background-color: rgba(255,255,255,0.04) !important; }
 
@@ -152,8 +158,12 @@
       </div>
       <form onsubmit="submitLogin(event)" class="space-y-3 text-xs">
         <div>
-          <label class="block mb-1 text-zinc-500">管理员密码</label>
-          <input id="login-pwd" type="password" required placeholder="输入管理密码" class="w-full px-2.5 py-2 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark focus:outline-none focus:border-zinc-900" />
+          <label class="block mb-1 text-zinc-500">账号</label>
+          <input id="login-user" type="text" value="admin" required placeholder="admin / 教师账号" class="w-full px-2.5 py-2 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark focus:outline-none focus:border-zinc-900" />
+        </div>
+        <div>
+          <label class="block mb-1 text-zinc-500">密码</label>
+          <input id="login-pwd" type="password" required placeholder="输入密码" class="w-full px-2.5 py-2 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark focus:outline-none focus:border-zinc-900" />
         </div>
         <div id="login-err" class="hidden text-seal text-xs"></div>
         <button type="submit" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">登录</button>
@@ -187,9 +197,11 @@
 
         <div class="pt-3 pb-1 px-2.5 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">考务</div>
         <button data-nav="sessions" onclick="navigate('sessions')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>考试场次</span></button>
+        <button data-nav="omr" onclick="navigate('omr')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>扫卡与网阅</span></button>
         <button data-nav="grading" onclick="navigate('grading')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>阅卷与成绩</span><span id="nav-pending-badge" class="hidden text-[10px] font-mono px-1.5 py-px rounded bg-seal/15 text-seal tnum">0</span></button>
 
         <div class="pt-3 pb-1 px-2.5 text-[10px] font-medium text-zinc-400 dark:text-zinc-500">系统</div>
+        <button data-nav="org" onclick="navigate('org')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>教务与人员</span></button>
         <button data-nav="settings" onclick="navigate('settings')" class="nav-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded-md"><span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</span></button>
       </nav>
 
@@ -332,7 +344,8 @@
       const errEl = document.getElementById('login-err');
       errEl.classList.add('hidden');
       try {
-        await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ password: document.getElementById('login-pwd').value }) });
+        const username = (document.getElementById('login-user')?.value || 'admin').trim();
+        await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password: document.getElementById('login-pwd').value }) });
         document.getElementById('login-gate').classList.add('hidden');
         document.getElementById('main-shell').classList.remove('hidden');
         applySidebarState();
@@ -365,7 +378,11 @@
       if (badge) { badge.textContent = pending; badge.classList.toggle('hidden', pending === 0); }
       document.getElementById('nav-q-count').textContent = db.questions.length;
       document.getElementById('nav-p-count').textContent = db.papers.length;
-      document.getElementById('sidebar-org-name').textContent = db.settings.orgName || '教研组';
+      const orgEl = document.getElementById('sidebar-org-name');
+      if (orgEl) {
+        const u = db.currentUser;
+        orgEl.textContent = u ? `${u.n || u.u} · ${u.r === 'admin' ? '管理员' : u.r === 'grader' ? '阅卷员' : '教师'}` : (db.settings.orgName || '教研组');
+      }
     }
 
     function syncBasketBar() {
@@ -462,29 +479,81 @@
       return autoScoreQuestion(q, { score: 1 }, ans) === 1;
     }
 
+    function renderLatexExpr(expr, displayMode) {
+      if (window.katex && typeof window.katex.renderToString === 'function') {
+        try {
+          return window.katex.renderToString(expr.trim(), { throwOnError: false, displayMode: !!displayMode, strict: false });
+        } catch {}
+      }
+      let c = expr
+        .replace(/\\text\{([^}]+)\}/g, '<span style="font-style:normal">$1</span>')
+        .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
+        .replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>')
+        .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '<span class="math-frac"><span>$1</span><span>$2</span></span>')
+        .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
+        .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±').replace(/\\cdot/g, '·')
+        .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\neq/g, '≠')
+        .replace(/\\in/g, '∈').replace(/\\cap/g, '∩').replace(/\\cup/g, '∪').replace(/\\emptyset/g, '∅')
+        .replace(/\\parallel/g, '∥').replace(/\\perp/g, '⊥').replace(/\\angle/g, '∠').replace(/\\triangle/g, '△')
+        .replace(/\\pi/g, 'π').replace(/\\theta/g, 'θ').replace(/\\varphi/g, 'φ').replace(/\\mu/g, 'μ').replace(/\\sigma/g, 'σ')
+        .replace(/\\Omega/g, 'Ω').replace(/\\Delta/g, 'Δ').replace(/\\alpha/g, 'α').replace(/\\beta/g, 'β').replace(/\\gamma/g, 'γ')
+        .replace(/\\rightleftharpoons/g, '⇌').replace(/\\to/g, '→').replace(/\\approx/g, '≈').replace(/\\sim/g, '~')
+        .replace(/\\infty/g, '∞').replace(/\\dots/g, '…').replace(/\\circ/g, '°')
+        .replace(/\\log/g, 'log').replace(/\\ln/g, 'ln').replace(/\\sin/g, 'sin').replace(/\\cos/g, 'cos')
+        .replace(/\\\{/g, '{').replace(/\\\}/g, '}')
+        .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-z0-9])/gi, '<sup>$1</sup>')
+        .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([a-z0-9])/gi, '<sub>$1</sub>');
+      return displayMode ? `<div class="text-center my-1"><span class="math-inline">${c}</span></div>` : `<span class="math-inline">${c}</span>`;
+    }
+
+    function renderMarkdownTables(text) {
+      // Convert pipe-delimited Markdown tables into crisp exam tables
+      const lines = text.split('\n');
+      let out = [], i = 0;
+      while (i < lines.length) {
+        if (lines[i].trim().startsWith('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+          const headers = lines[i].trim().replace(/^\||\|$/g, '').split('|').map(s => s.trim());
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].trim().startsWith('|')) {
+            rows.push(lines[i].trim().replace(/^\||\|$/g, '').split('|').map(s => s.trim()));
+            i++;
+          }
+          out.push(`<table class="q-md-table"><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+        } else {
+          out.push(lines[i]);
+          i++;
+        }
+      }
+      return out.join('\n');
+    }
+
     function formatMath(str) {
       if (!str) return '';
-      return String(str).replace(/\$([^$]+)\$/g, (_, expr) => {
-        let c = expr
-          .replace(/\\text\{([^}]+)\}/g, '<span style="font-style:normal">$1</span>')
-          .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
-          .replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>')
-          .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '<span class="math-frac"><span>$1</span><span>$2</span></span>')
-          .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
-          .replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\pm/g, '±').replace(/\\cdot/g, '·')
-          .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\neq/g, '≠')
-          .replace(/\\in/g, '∈').replace(/\\cap/g, '∩').replace(/\\cup/g, '∪').replace(/\\emptyset/g, '∅')
-          .replace(/\\parallel/g, '∥').replace(/\\perp/g, '⊥').replace(/\\angle/g, '∠').replace(/\\triangle/g, '△')
-          .replace(/\\pi/g, 'π').replace(/\\theta/g, 'θ').replace(/\\varphi/g, 'φ').replace(/\\mu/g, 'μ').replace(/\\sigma/g, 'σ')
-          .replace(/\\Omega/g, 'Ω').replace(/\\Delta/g, 'Δ').replace(/\\alpha/g, 'α').replace(/\\beta/g, 'β').replace(/\\gamma/g, 'γ')
-          .replace(/\\rightleftharpoons/g, '⇌').replace(/\\to/g, '→').replace(/\\approx/g, '≈').replace(/\\sim/g, '~')
-          .replace(/\\infty/g, '∞').replace(/\\dots/g, '…').replace(/\\circ/g, '°')
-          .replace(/\\log/g, 'log').replace(/\\ln/g, 'ln').replace(/\\sin/g, 'sin').replace(/\\cos/g, 'cos')
-          .replace(/\\\{/g, '{').replace(/\\\}/g, '}')
-          .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-z0-9])/gi, '<sup>$1</sup>')
-          .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([a-z0-9])/gi, '<sub>$1</sub>');
-        return `<span class="math-inline">${c}</span>`;
-      });
+      let s = String(str);
+      // 1. Markdown images ![caption](/media/xxx.png)
+      s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => `<img src="${url}" alt="${escapeHtml(alt)}" class="q-stem-img" />`);
+      // 2. Markdown tables
+      if (s.includes('|')) s = renderMarkdownTables(s);
+      // 3. Display math $$...$$
+      s = s.replace(/\$\$([^$]+)\$\$/g, (_, expr) => renderLatexExpr(expr, true));
+      // 4. Inline math $...$
+      s = s.replace(/\$([^$]+)\$/g, (_, expr) => renderLatexExpr(expr, false));
+      return s;
+    }
+
+    async function uploadMediaFile(file) {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/media/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '上传失败');
+      return data;
+    }
+
+    function renderAudioTag(q) {
+      if (!q || !q.audioUrl) return '';
+      return `<div class="mt-1.5 no-print flex items-center gap-2"><audio controls src="${q.audioUrl}" class="h-7 max-w-[280px]"></audio>${q.audioLimit ? `<span class="text-[10px] text-zinc-400">限播 ${q.audioLimit} 次</span>` : ''}</div>`;
     }
 
     function openModal(title, html, maxWidth = 'max-w-2xl') {
@@ -525,7 +594,7 @@
     });
 
     // --- Router ---
-    const VIEW_TITLES = { dashboard: '工作台', questions: '题库', papers: '试卷与组卷', print: '排版与印刷', sessions: '考试场次', grading: '阅卷与成绩', settings: '设置' };
+    const VIEW_TITLES = { dashboard: '工作台', questions: '题库', papers: '试卷与组卷', print: '排版与印刷', sessions: '考试场次', omr: '扫卡与网阅', grading: '阅卷与成绩', org: '教务与人员', settings: '设置' };
     function navigate(view) {
       currentView = view;
       if (view !== 'papers') { editingPaper = null; importingPaper = null; }
@@ -544,7 +613,9 @@
       else if (view === 'papers') renderPapersView(area);
       else if (view === 'print') renderPrintView(area);
       else if (view === 'sessions') renderSessionsView(area);
+      else if (view === 'omr') renderOMRView(area);
       else if (view === 'grading') renderGradingView(area);
+      else if (view === 'org') renderOrgView(area);
       else if (view === 'settings') renderSettingsView(area);
       syncBadges(); syncBasketBar();
     }
@@ -766,12 +837,26 @@
                   <span class="text-[11px] text-zinc-500">题干内容</span>
                   <div class="flex flex-wrap items-center gap-1">
                     ${q.type === 'fill' ? `<button type="button" onclick="insertAtStem(' ____ ')" class="px-2 py-0.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium text-[11px]">+ 插入空位</button>` : ''}
-                    ${[['$\\frac{a}{b}$','分式'],['$x^2$','上标'],['$a_n$','下标'],['$\\sqrt{x}$','根号'],['$\\le$','≤'],['$\\ge$','≥'],['$\\times$','×'],['$\\pi$','π']].map(([sn, lb]) => `
+                    <label class="px-2 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:bg-muted-light dark:hover:bg-muted-dark cursor-pointer text-[11px] font-medium">+ 插图<input type="file" accept="image/*" onchange="uploadStemImage(this.files[0]); this.value=''" class="hidden"/></label>
+                    <button type="button" onclick="insertAtStem('\n| 项目 | 数据A | 数据B |\n| --- | --- | --- |\n| 1 |  |  |\n')" class="px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:bg-muted-light dark:hover:bg-muted-dark text-[11px]">+ 表格</button>
+                    ${[['$\\frac{a}{b}$','分式'],['$x^2$','上标'],['$a_n$','下标'],['$\\sqrt{x}$','根号'],['$\\int_a^b$','积分'],['$\\rightleftharpoons$','可逆'],['$\\Delta$','Δ'],['$\\Omega$','Ω']].map(([sn, lb]) => `
                       <button type="button" onclick="insertAtStem('${sn.replace(/\\/g,'\\\\')}')" class="px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:bg-muted-light dark:hover:bg-muted-dark font-mono text-[11px]">${lb}</button>
                     `).join('')}
                   </div>
                 </div>
-                <textarea id="ed-stem" rows="4" oninput="editingQuestion.content=this.value; updateQuestionStudioPreview()" placeholder="输入题干内容，支持 $...$ 行内数学公式..." class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-3 text-[13px] leading-relaxed focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-300">${escapeHtml(q.content)}</textarea>
+                <textarea id="ed-stem" rows="4" onpaste="handleStemPaste(event)" oninput="editingQuestion.content=this.value; updateQuestionStudioPreview()" placeholder="输入题干内容（支持 KaTeX $...$ / $$...$$ 公式、Markdown 表格，直接 Ctrl+V 可粘贴截图插图）..." class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-3 text-[13px] leading-relaxed focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-300">${escapeHtml(q.content)}</textarea>
+              </div>
+
+              <!-- Listening Audio Attachment -->
+              <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light/50 dark:bg-bg-dark/40">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-[11px] text-zinc-500 shrink-0">听力音频</span>
+                  ${q.audioUrl ? `<audio controls src="${q.audioUrl}" class="h-7 max-w-[200px]"></audio><button type="button" onclick="editingQuestion.audioUrl=''; renderQuestionEditorStudio(document.getElementById('content-area'))" class="text-seal text-[11px]">移除</button>` : `<span class="text-[11px] text-zinc-400">可选（英语/语文朗读 MP3/WAV/M4A）</span>`}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <label class="text-[11px] text-zinc-500 flex items-center gap-1">限播<input type="number" min="0" max="10" value="${q.audioLimit||0}" oninput="editingQuestion.audioLimit=Number(this.value||0)" class="w-11 text-center font-mono rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark py-0.5 text-zinc-900 dark:text-white"/>次</label>
+                  <label class="px-2 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark cursor-pointer text-[11px]">上传音频<input type="file" accept="audio/*" onchange="uploadStemAudio(this.files[0]); this.value=''" class="hidden"/></label>
+                </div>
               </div>
 
               <!-- Dynamic Answer / Option Editor -->
@@ -877,6 +962,58 @@
       ta.selectionStart = ta.selectionEnd = start + snippet.length;
       if (editingQuestion.type === 'fill' && snippet.includes('____')) renderQuestionEditorStudio(document.getElementById('content-area'));
       else updateQuestionStudioPreview();
+    }
+
+    async function uploadStemImage(file) {
+      if (!file) return;
+      try {
+        toast('正在上传插图...');
+        const up = await uploadMediaFile(file);
+        insertAtStem(`\n![图示](${up.url})\n`);
+        toast('已插入图片');
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function handleStemPaste(e) {
+      const items = e.clipboardData?.items || [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          e.preventDefault();
+          const file = it.getAsFile();
+          if (file) await uploadStemImage(file);
+          return;
+        }
+      }
+    }
+
+    async function uploadStemAudio(file) {
+      if (!file) return;
+      try {
+        toast('正在上传听力音频...');
+        const up = await uploadMediaFile(file);
+        editingQuestion.audioUrl = up.url;
+        renderQuestionEditorStudio(document.getElementById('content-area'));
+        toast('音频已关联至本题');
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function uploadOCRImages(fileList) {
+      if (!fileList || !fileList.length) return;
+      const st = document.getElementById('ocr-status');
+      if (st) st.textContent = `正在调用视觉大模型识别 ${fileList.length} 张真题图片（约需 10–30 秒）...`;
+      try {
+        const fd = new FormData();
+        Array.from(fileList).forEach(f => fd.append('files', f));
+        const res = await fetch('/api/import/ocr', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '视觉识别失败');
+        importingPaper.parsed = data;
+        renderPaperImportStudio(document.getElementById('content-area'));
+        toast(`AI 识题成功：共提取 ${data.items.length} 道试题`);
+      } catch (err) {
+        if (st) st.textContent = err.message;
+        toast(err.message, true);
+      }
     }
 
     function toggleEditorOptionAns(code) {
@@ -1089,6 +1226,7 @@ D. Hash
             <div class="max-w-3xl space-y-4">
               <div class="inline-flex p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
                 <button onclick="importSourceMode='file'; renderPaperImportStudio(document.getElementById('content-area'))" class="px-3 py-1 rounded ${importSourceMode==='file'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">上传文件 (.docx / .txt / .json)</button>
+                <button onclick="importSourceMode='ocr'; renderPaperImportStudio(document.getElementById('content-area'))" class="px-3 py-1 rounded ${importSourceMode==='ocr'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">拍照 / 扫描图 AI 识题</button>
                 <button onclick="importSourceMode='text'; renderPaperImportStudio(document.getElementById('content-area'))" class="px-3 py-1 rounded ${importSourceMode==='text'?'bg-panel-light dark:bg-panel-dark font-medium':'text-zinc-500'}">粘贴整卷文本</button>
               </div>
 
@@ -1105,6 +1243,18 @@ D. Hash
                       <input type="file" accept=".docx,.txt,.md,.json" onchange="uploadPaperFile(this.files[0])" class="hidden" />
                     </label>
                   </div>
+                </div>
+              ` : importSourceMode === 'ocr' ? `
+                <div class="bg-panel-light dark:bg-panel-dark border-2 border-dashed border-line-light dark:border-line-dark rounded-lg p-10 text-center space-y-3">
+                  <div class="font-medium text-sm">上传真题照片 / 扫描件（支持多页连选，自动识别 LaTeX 公式、表格与选项）</div>
+                  <div class="text-zinc-400">基于 OpenAI 兼容视觉大模型接口（GPT-4o / Gemini / Qwen-VL / Ollama），可在 <button onclick="settingsTab='ai'; navigate('settings')" class="underline text-zinc-700 dark:text-zinc-200">设置 → AI 识题</button> 中配置密钥</div>
+                  <div class="pt-2 flex items-center justify-center gap-3">
+                    <label class="inline-block px-4 py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium cursor-pointer">
+                      选择真题图片开始识别
+                      <input type="file" accept="image/*" multiple onchange="uploadOCRImages(this.files); this.value=''" class="hidden" />
+                    </label>
+                  </div>
+                  <div id="ocr-status" class="text-[11px] text-zinc-500"></div>
                 </div>
               ` : `
                 <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
@@ -2060,7 +2210,12 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                 <p class="text-[11px] text-zinc-400 leading-relaxed">答题卡自动识别本卷所有客观题（5题一组 2B 填涂框）、填空题、理综/数学空白作答框、语文 800/1000 字作文方格与英语书面表达横线；也可在组卷中为单题单独指定样式。</p>
               </div>
               <div class="pt-3 border-t border-line-light dark:border-line-dark space-y-1.5">
-                <button onclick="printCurrentPaper(${paper.id})" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">打印 / 导出答题卡 PDF</button>
+                ${db.typstAvailable
+                  ? `<button onclick="window.open('/api/papers/${paper.id}/answersheet/pdf?variant=${abVariant}&digits=${answerSheetCfg.examNoDigits||14}&essayChars=${answerSheetCfg.essayChars||800}&englishLines=${answerSheetCfg.englishLines||14}','_blank')" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">导出答题卡矢量 PDF (Typst)</button>
+                     <button onclick="printCurrentPaper(${paper.id})" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">浏览器直接打印答题卡</button>`
+                  : `<button onclick="printCurrentPaper(${paper.id})" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">打印 / 导出答题卡 PDF</button>`
+                }
+                <button onclick="window.open('/api/papers/${paper.id}/answersheet/typst?download=1&variant=${abVariant}&digits=${answerSheetCfg.examNoDigits||14}&essayChars=${answerSheetCfg.essayChars||800}&englishLines=${answerSheetCfg.englishLines||14}','_blank')" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">下载答题卡 Typst (.typ)</button>
               </div>
             ` : `
               <div class="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
@@ -2539,9 +2694,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                     <div class="flex items-center gap-2">
                       <span class="font-semibold">${a.studentName}</span>
                       <span class="font-mono text-[11px] text-zinc-400">${a.studentNo}</span>
+                      ${a.source === 'paper_scan' ? `<span class="text-[10px] px-1.5 py-px rounded bg-blue-500/15 text-blue-600 dark:text-blue-400">纸卷扫卡</span>` : ''}
                       ${a.switchCount > 0 ? `<span class="text-[10px] text-seal font-mono">切屏×${a.switchCount}</span>` : ''}
                     </div>
-                    <div class="text-[13px] leading-relaxed text-zinc-800 dark:text-zinc-200">${q.type === 'fill' && /_{3,}/.test(q.content) ? renderFillGradedStem(q, ans) : (escapeHtml(ans) || '<span class="text-zinc-400">未作答</span>')}</div>
+                    ${(a.scanImages && a.scanImages[String(q.id)]) ? `<div class="my-1.5"><img src="${a.scanImages[String(q.id)]}" alt="手写切块" class="max-h-48 rounded border border-line-light dark:border-line-dark bg-white"/></div>` : ''}
+                    <div class="text-[13px] leading-relaxed text-zinc-800 dark:text-zinc-200">${q.type === 'fill' && /_{3,}/.test(q.content) ? renderFillGradedStem(q, ans) : (escapeHtml(ans) || (a.scanImages && a.scanImages[String(q.id)] ? '<span class="text-zinc-400 text-xs">（见上方手写答题切块）</span>' : '<span class="text-zinc-400">未作答</span>'))}</div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     <input id="bq-s-${a.id}" type="number" step="0.5" min="0" max="${item.score}" value="${eff === null ? '' : eff}" placeholder="分" class="w-16 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark font-mono font-semibold" />
@@ -2589,34 +2746,84 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       toast(`已保存 ${cur.studentName} 本题 ${val} 分（总分 ${calcAttemptTotal(updated)}）`);
     }
 
-    function renderGradingAnalytics(container) {
-      const sub = db.attempts.filter(a => a.status === 'submitted'), totals = sub.map(calcAttemptTotal);
-      const avg = totals.length ? (totals.reduce((s,v)=>s+v,0)/totals.length).toFixed(1) : '0.0';
-      const maxS = totals.length ? Math.max(...totals) : 0;
-      const passRate = totals.length ? Math.round((totals.filter(v=>v>=60).length/totals.length)*100) : 0;
-      const bins = [0,0,0,0]; totals.forEach(s => { if (s<60) bins[0]++; else if (s<75) bins[1]++; else if (s<90) bins[2]++; else bins[3]++; });
-      const maxBin = Math.max(1, ...bins);
+    let analyticsPaperId = null;
+    async function renderGradingAnalytics(container) {
+      if (!analyticsPaperId || !db.papers.some(p => p.id === analyticsPaperId)) analyticsPaperId = db.papers[0]?.id || null;
+      if (!analyticsPaperId) { container.innerHTML = `<div class="p-10 text-center text-xs text-zinc-400">暂无试卷</div>`; return; }
+      container.innerHTML = `<div class="p-8 text-center text-xs text-zinc-400">正在统计全卷学情数据...</div>`;
+      try {
+        const data = await api(`/api/papers/${analyticsPaperId}/analytics`);
+        window._lastAnalytics = data;
+        const maxB = Math.max(1, ...(data.buckets || []).map(b => b.count));
+        const sortedQs = [...(data.questionStats || [])].sort((a, b) => a.accuracy - b.accuracy);
+        container.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <select onchange="analyticsPaperId=Number(this.value); renderGradingAnalytics(document.getElementById('grading-sub-content'))" class="rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark px-2.5 py-1.5 font-medium">
+                  ${db.papers.map(p=>`<option value="${p.id}" ${p.id===analyticsPaperId?'selected':''}>${p.title}</option>`).join('')}
+                </select>
+                <span class="text-zinc-400 font-mono">满分 ${data.fullScore} · 已交 ${data.attemptCount} 份</span>
+              </div>
+              <button onclick="exportWrongBooklet()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">导出班级高频错题本（打印 / PDF）</button>
+            </div>
 
-      container.innerHTML = `
-        <div class="space-y-4">
-          <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-line-light dark:divide-line-dark">
-            <div class="p-4"><div class="text-[11px] text-zinc-500">平均分</div><div class="mt-1 font-mono font-semibold text-xl tnum">${avg}</div></div>
-            <div class="p-4"><div class="text-[11px] text-zinc-500">最高分</div><div class="mt-1 font-mono font-semibold text-xl tnum">${maxS}</div></div>
-            <div class="p-4"><div class="text-[11px] text-zinc-500">及格率</div><div class="mt-1 font-mono font-semibold text-xl tnum">${passRate}%</div></div>
-            <div class="p-4"><div class="text-[11px] text-zinc-500">已交答卷</div><div class="mt-1 font-mono font-semibold text-xl tnum">${totals.length}</div></div>
-          </div>
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-6 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4">
-              <div class="font-semibold text-xs mb-4">分数段人数</div>
-              <div class="flex items-end justify-around h-40 gap-5 px-4">${[['<60',bins[0],'bg-seal'],['60–74',bins[1],'bg-zinc-400'],['75–89',bins[2],'bg-zinc-700 dark:bg-zinc-300'],['90+',bins[3],'bg-emerald-600']].map(([l,c,col])=>`<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end"><span class="font-mono text-xs">${c}</span><div class="w-full max-w-[44px] ${col}" style="height:${c?Math.max(10,(c/maxBin)*100):3}%"></div><span class="font-mono text-[11px] text-zinc-500">${l}</span></div>`).join('')}</div>
+            <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-line-light dark:divide-line-dark">
+              <div class="p-4"><div class="text-[11px] text-zinc-500">平均分</div><div class="mt-1 font-mono font-semibold text-xl tnum">${data.avgScore}</div></div>
+              <div class="p-4"><div class="text-[11px] text-zinc-500">最高 / 最低</div><div class="mt-1 font-mono font-semibold text-xl tnum">${data.maxScore} <span class="text-xs text-zinc-400">/ ${data.minScore}</span></div></div>
+              <div class="p-4"><div class="text-[11px] text-zinc-500">及格率 (≥60%)</div><div class="mt-1 font-mono font-semibold text-xl tnum">${data.passRate}%</div></div>
+              <div class="p-4"><div class="text-[11px] text-zinc-500">优秀率 (≥85%)</div><div class="mt-1 font-mono font-semibold text-xl tnum text-emerald-600 dark:text-emerald-400">${data.excellentRate}%</div></div>
+              <div class="p-4"><div class="text-[11px] text-zinc-500">高频错题 (&lt;60%)</div><div class="mt-1 font-mono font-semibold text-xl tnum text-seal">${sortedQs.filter(q=>q.accuracy<60).length}</div></div>
             </div>
-            <div class="lg:col-span-6 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4">
-              <div class="font-semibold text-xs mb-3.5">客观题正确率</div>
-              <div class="space-y-3">${db.questions.filter(q=>q.type!=='short').slice(0,5).map(q=>{const n=sub.length||1, ok=sub.filter(a=>isObjCorrect(q,a.answers[String(q.id)])).length, pct=Math.round((ok/n)*100); return `<div class="space-y-1"><div class="flex justify-between text-xs"><span class="truncate pr-3">${q.content.slice(0,32)}</span><span class="font-mono tnum">${pct}%</span></div><div class="h-1 bg-muted-light dark:bg-muted-dark"><div class="h-full ${pct<60?'bg-seal':'bg-zinc-800 dark:bg-zinc-200'}" style="width:${pct}%"></div></div></div>`;}).join('')}</div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4">
+                <div class="font-semibold mb-4">分数段分布（按满分比例）</div>
+                <div class="flex items-end justify-around h-44 gap-3 px-2">
+                  ${(data.buckets || []).map((b, idx) => {
+                    const col = idx === 0 ? 'bg-seal' : idx === 4 ? 'bg-emerald-600' : 'bg-zinc-700 dark:bg-zinc-300';
+                    return `<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end"><span class="font-mono text-xs">${b.count}</span><div class="w-full max-w-[40px] rounded-t ${col}" style="height:${b.count ? Math.max(10, (b.count / maxB) * 100) : 3}%"></div><span class="font-mono text-[10px] text-zinc-500">${b.label}</span></div>`;
+                  }).join('')}
+                </div>
+              </div>
+              <div class="lg:col-span-7 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
+                <div class="px-4 py-3 border-b border-line-light dark:border-line-dark font-semibold flex justify-between">
+                  <span>小题得分率明细（按薄弱程度排序）</span>
+                  <span class="font-normal text-zinc-400">共 ${sortedQs.length} 题</span>
+                </div>
+                <div class="max-h-64 overflow-y-auto divide-y divide-line-light dark:divide-line-dark">
+                  ${sortedQs.map(qs => `
+                    <div class="px-4 py-2.5 flex items-center justify-between gap-3">
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2"><span class="font-mono font-semibold">第${qs.num}题</span><span class="text-[10px] px-1.5 py-px rounded bg-muted-light dark:bg-muted-dark text-zinc-500">${TYPE_SHORT[qs.type]||qs.type}</span><span class="truncate text-zinc-500">${escapeHtml(qs.content.slice(0,46))}</span></div>
+                      </div>
+                      <div class="shrink-0 flex items-center gap-3 font-mono tnum">
+                        <span class="text-zinc-400">${qs.avgScore}/${qs.maxScore}</span>
+                        <span class="w-12 text-right font-semibold ${qs.accuracy<60?'text-seal':qs.accuracy>=85?'text-emerald-600 dark:text-emerald-400':''}">${qs.accuracy}%</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      `;
+        `;
+      } catch (err) { container.innerHTML = `<div class="p-8 text-center text-xs text-seal">${err.message}</div>`; }
+    }
+
+    function exportWrongBooklet() {
+      const data = window._lastAnalytics;
+      if (!data) return;
+      const paper = db.papers.find(p => p.id === data.paperId);
+      const weak = (data.questionStats || []).filter(qs => qs.accuracy < 60);
+      const list = weak.length ? weak : (data.questionStats || []).slice(0, 10);
+      const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${paper.title} · 高频错题本</title><style>body{font-family:"Noto Serif SC","SimSun",serif;max-width:780px;margin:24px auto;padding:0 20px;line-height:1.75;color:#111}h1{text-align:center;font-size:20px;margin-bottom:4px}.sub{text-align:center;color:#555;font-size:12px;margin-bottom:20px}.q{border-bottom:1px dashed #ccc;padding:12px 0;page-break-inside:avoid}.meta{font-size:11px;color:#b91c1c;margin-bottom:4px;font-family:sans-serif}.ans{background:#f8fafc;border-left:3px solid #111;padding:6px 10px;margin-top:6px;font-size:12px}@media print{.no-p{display:none}}</style></head><body><div class="no-p" style="text-align:right;margin-bottom:12px"><button onclick="window.print()" style="padding:6px 14px;background:#111;color:#fff;border:none;border-radius:4px;cursor:pointer">打印 / 导出错题本 PDF</button></div><h1>${escapeHtml(paper.title)} · 班级高频错题讲评本</h1><div class="sub">平均分 ${data.avgScore} / 满分 ${data.fullScore} · 收录得分率低于 60% 的薄弱试题共 ${list.length} 道</div>${list.map(qs => {
+        const q = getQuestionById(qs.questionId) || {};
+        return `<div class="q"><div class="meta">原卷第 ${qs.num} 题 · 平均得分 ${qs.avgScore}/${qs.maxScore} · 得分率 ${qs.accuracy}%</div><div><strong>${qs.num}. </strong>${escapeHtml(qs.content)}</div>${(q.options||[]).length ? `<div style="padding-left:16px;margin-top:4px">${q.options.map((o,i)=>`<div>${String.fromCharCode(65+i)}. ${escapeHtml(o)}</div>`).join('')}</div>`:''}<div class="ans"><div><strong>标准答案：</strong>${escapeHtml(q.answer||'略')}</div><div><strong>解析：</strong>${escapeHtml(q.analysis||'略')}</div></div></div>`;
+      }).join('')}</body></html>`;
+      const w = window.open('', '_blank');
+      w.document.write(html);
+      w.document.close();
     }
 
     // --- Module 7: Rich Multi-Tab Settings Center ---
@@ -2626,6 +2833,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         ['org', '机构与卷头'],
         ['print', '印刷与排版'],
         ['exam', '考务与监考'],
+        ['ai', 'AI 识题 / OCR'],
         ['backup', '数据与备份'],
         ['api', '开放接口']
       ];
@@ -2675,6 +2883,17 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                   <div><div class="font-medium">交卷后立即向考生展示客观题得分</div><div class="text-[11px] text-zinc-400 mt-0.5">关闭后考生交卷仅看到“提交成功”提示</div></div>
                   <input type="checkbox" name="showScoreAfter" ${s.showScoreAfter!==false?'checked':''} class="accent-zinc-900 dark:accent-zinc-100"/>
                 </label>
+                <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存配置</button></div>
+              </form>
+            ` : settingsTab === 'ai' ? `
+              <form onsubmit="saveSettingsPartial(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4">
+                <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">AI 视觉拍照录题 / OCR 引擎配置</div>
+                <p class="text-zinc-500 leading-relaxed">支持任意 OpenAI 兼容视觉模型接口（GPT-4o / Gemini / 通义千问 Qwen-VL / DeepSeek / 本地 Ollama）。配置后可在「试卷与组卷 → 导入试卷 → 拍照/扫描图 AI 识题」直接拍照录卷。</p>
+                <div><label class="block mb-1 text-zinc-500">API Base URL</label><input name="visionApiUrl" value="${escapeHtml(s.visionApiUrl||'')}" placeholder="https://api.openai.com/v1" class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div><label class="block mb-1 text-zinc-500">API Key</label><input name="visionApiKey" type="password" value="${escapeHtml(s.visionApiKey||'')}" placeholder="sk-..." class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                  <div><label class="block mb-1 text-zinc-500">模型名称</label><input name="visionModel" value="${escapeHtml(s.visionModel||'gpt-4o-mini')}" placeholder="gpt-4o-mini / qwen-vl-max" class="w-full font-mono rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                </div>
                 <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存配置</button></div>
               </form>
             ` : settingsTab === 'backup' ? `
@@ -2729,6 +2948,422 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       if (!confirm('确认清空当前数据库并恢复示例数据？')) return;
       await api('/api/reset', { method: 'POST' });
       await refreshBootstrap(false); navigate('dashboard'); toast('已恢复示例数据');
+    }
+
+    // --- Module 8: Organization, Roster & Multi-Role RBAC (教务与人员) ---
+    let orgTab = 'roster'; // roster | users
+    let selectedClassId = null;
+
+    function renderOrgView(area) {
+      const classes = db.classes || [];
+      const students = db.students || [];
+      const users = db.users || [];
+      const isAdmin = !db.currentUser || db.currentUser.r === 'admin';
+      if (!selectedClassId && classes[0]) selectedClassId = classes[0].id;
+      const curClass = classes.find(c => c.id === selectedClassId);
+      const classStudents = students.filter(s => !selectedClassId || s.classId === selectedClassId);
+
+      area.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line-light dark:border-line-dark">
+            <div class="inline-flex p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
+              <button onclick="orgTab='roster'; renderOrgView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${orgTab==='roster'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">班级与学生花名册 (${students.length})</button>
+              <button onclick="orgTab='users'; renderOrgView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${orgTab==='users'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">教师账号与权限 RBAC (${users.length})</button>
+            </div>
+            ${orgTab === 'roster'
+              ? `<div class="flex gap-2"><button onclick="openCreateClassModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">+ 新建班级</button><button onclick="openBulkStudentModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">批量导入花名册</button></div>`
+              : (isAdmin ? `<button onclick="openCreateUserModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">+ 新增教师 / 阅卷员</button>` : '')}
+          </div>
+
+          ${orgTab === 'roster' ? `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div class="lg:col-span-4 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
+                <div class="px-3.5 py-2.5 font-semibold text-zinc-500">班级列表 (${classes.length})</div>
+                ${classes.map(c => {
+                  const cnt = students.filter(s => s.classId === c.id).length;
+                  const act = c.id === selectedClassId;
+                  return `<div onclick="selectedClassId=${c.id}; renderOrgView(document.getElementById('content-area'))" class="px-3.5 py-3 flex items-center justify-between cursor-pointer ${act?'bg-muted-light dark:bg-muted-dark font-medium':'hover:bg-muted-light/40 dark:hover:bg-muted-dark/30'}"><div><div>${escapeHtml(c.name)}</div><div class="text-[11px] text-zinc-400 font-normal">${escapeHtml(c.grade||'')} · 班主任 ${escapeHtml(c.headTeacher||'未设')}</div></div><div class="flex items-center gap-2"><span class="font-mono text-zinc-500">${cnt} 人</span><button onclick="event.stopPropagation(); deleteClass(${c.id})" class="text-zinc-400 hover:text-seal">✕</button></div></div>`;
+                }).join('') || `<div class="p-6 text-center text-zinc-400">暂无班级</div>`}
+              </div>
+              <div class="lg:col-span-8 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
+                <div class="px-4 py-2.5 border-b border-line-light dark:border-line-dark flex items-center justify-between">
+                  <span class="font-semibold">${curClass ? `${escapeHtml(curClass.name)} 学生花名册` : '全部学生'} (${classStudents.length} 人)</span>
+                  <span class="text-zinc-400 text-[11px]">支持 14 位河南高考考生号</span>
+                </div>
+                <table class="w-full text-left">
+                  <thead class="border-b border-line-light dark:border-line-dark text-zinc-500 bg-bg-light/60 dark:bg-bg-dark/40">
+                    <tr><th class="px-4 py-2 font-medium">准考证号 / 学号</th><th class="px-4 py-2 font-medium">姓名</th><th class="px-4 py-2 font-medium">性别</th><th class="px-4 py-2 font-medium text-right">操作</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-line-light dark:divide-line-dark">
+                    ${classStudents.map(st => `
+                      <tr class="hover:bg-muted-light/30 dark:hover:bg-muted-dark/20">
+                        <td class="px-4 py-2.5 font-mono">${escapeHtml(st.studentNo)}</td>
+                        <td class="px-4 py-2.5 font-medium">${escapeHtml(st.name)}</td>
+                        <td class="px-4 py-2.5 text-zinc-500">${escapeHtml(st.gender||'—')}</td>
+                        <td class="px-4 py-2.5 text-right"><button onclick="deleteStudent(${st.id})" class="text-zinc-400 hover:text-seal">移除</button></td>
+                      </tr>
+                    `).join('') || `<tr><td colspan="4" class="py-10 text-center text-zinc-400">该班级暂无学生，请点击右上角「批量导入花名册」</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : `
+            <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
+              <table class="w-full text-left">
+                <thead class="border-b border-line-light dark:border-line-dark text-zinc-500 bg-bg-light/60 dark:bg-bg-dark/40">
+                  <tr><th class="px-4 py-2.5 font-medium">账号</th><th class="px-4 py-2.5 font-medium">姓名</th><th class="px-4 py-2.5 font-medium">角色权限</th><th class="px-4 py-2.5 font-medium">负责学科</th><th class="px-4 py-2.5 font-medium">状态</th><th class="px-4 py-2.5 font-medium text-right">操作</th></tr>
+                </thead>
+                <tbody class="divide-y divide-line-light dark:divide-line-dark">
+                  ${users.map(u => `
+                    <tr>
+                      <td class="px-4 py-3 font-mono font-medium">${escapeHtml(u.username)}</td>
+                      <td class="px-4 py-3">${escapeHtml(u.displayName)}</td>
+                      <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-muted-light dark:bg-muted-dark font-medium">${u.role==='admin'?'教务管理员':u.role==='grader'?'阅卷员':'学科教师'}</span></td>
+                      <td class="px-4 py-3 text-zinc-500">${(u.subjects||[]).join(' · ') || '全学科'}</td>
+                      <td class="px-4 py-3">${u.active ? '<span class="text-emerald-600 dark:text-emerald-400">● 正常</span>' : '<span class="text-zinc-400">○ 已停用</span>'}</td>
+                      <td class="px-4 py-3 text-right">${(isAdmin && u.username !== 'admin') ? `<button onclick="deleteUser(${u.id})" class="text-zinc-400 hover:text-seal">删除</button>` : '<span class="text-zinc-400">—</span>'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function openCreateClassModal() {
+      openModal('新建班级', `<form onsubmit="submitCreateClass(event)" class="space-y-3 text-xs"><div><label class="block mb-1 text-zinc-500">班级名称</label><input name="name" required placeholder="如：高三（3）班" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">年级/科类</label><input name="grade" placeholder="如：2017届理科" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">班主任</label><input name="headTeacher" placeholder="教师姓名" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">创建班级</button></div></form>`, 'max-w-md');
+    }
+    async function submitCreateClass(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const created = await api('/api/classes', { method: 'POST', body: JSON.stringify(Object.fromEntries(fd)) });
+      db.classes.push(created); selectedClassId = created.id; closeModal(); renderOrgView(document.getElementById('content-area')); toast('已创建班级');
+    }
+    async function deleteClass(id) {
+      if (!confirm('删除班级将同时移除该班学生，确认继续？')) return;
+      await api(`/api/classes/${id}`, { method: 'DELETE' });
+      db.classes = db.classes.filter(c => c.id !== id); db.students = db.students.filter(s => s.classId !== id);
+      selectedClassId = db.classes[0]?.id || null; renderOrgView(document.getElementById('content-area')); toast('已删除班级');
+    }
+    function openBulkStudentModal() {
+      const classes = db.classes || [];
+      if (!classes.length) return toast('请先新建班级', true);
+      openModal('批量导入学生花名册', `<form onsubmit="submitBulkStudents(event)" class="space-y-3 text-xs"><div><label class="block mb-1 text-zinc-500">目标班级</label><select name="classId" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">${classes.map(c=>`<option value="${c.id}" ${c.id===selectedClassId?'selected':''}>${escapeHtml(c.name)}</option>`).join('')}</select></div><div><label class="block mb-1 text-zinc-500">粘贴名单（支持 Excel 直接复制或逗号分隔：准考证号,姓名,性别）</label><textarea name="text" rows="8" required placeholder="17410100100105,张明,男&#10;17410100100106,李婷,女" class="w-full font-mono p-2.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"></textarea></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">立即导入</button></div></form>`, 'max-w-lg');
+    }
+    async function submitBulkStudents(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const res = await api('/api/students/import', { method: 'POST', body: JSON.stringify({ classId: Number(fd.get('classId')), text: fd.get('text') }) });
+      db.students = await api('/api/students'); closeModal(); renderOrgView(document.getElementById('content-area')); toast(`成功导入 ${res.imported} 名学生`);
+    }
+    async function deleteStudent(id) {
+      await api(`/api/students/${id}`, { method: 'DELETE' });
+      db.students = db.students.filter(s => s.id !== id); renderOrgView(document.getElementById('content-area')); toast('已移除学生');
+    }
+    function openCreateUserModal() {
+      openModal('新增教师 / 阅卷员账号', `<form onsubmit="submitCreateUser(event)" class="space-y-3 text-xs"><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">登录账号</label><input name="username" required placeholder="如：zhangsan" class="w-full font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">显示姓名</label><input name="displayName" required placeholder="如：张老师" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">初始密码</label><input name="password" type="password" required placeholder="至少 6 位" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">角色</label><select name="role" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"><option value="teacher">学科教师（出题/组卷/阅卷）</option><option value="grader">专职阅卷员</option><option value="admin">教务管理员</option></select></div></div><div><label class="block mb-1 text-zinc-500">负责学科（逗号分隔）</label><input name="subjects" placeholder="如：数学, 理综" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">创建账号</button></div></form>`, 'max-w-md');
+    }
+    async function submitCreateUser(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const subjects = String(fd.get('subjects')||'').split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+      const created = await api('/api/users', { method: 'POST', body: JSON.stringify({ username: fd.get('username'), displayName: fd.get('displayName'), password: fd.get('password'), role: fd.get('role'), subjects }) });
+      db.users.push(created); closeModal(); renderOrgView(document.getElementById('content-area')); toast(`已创建账号 ${created.username}`);
+    }
+    async function deleteUser(id) {
+      await api(`/api/users/${id}`, { method: 'DELETE' });
+      db.users = db.users.filter(u => u.id !== id); renderOrgView(document.getElementById('content-area')); toast('已删除账号');
+    }
+
+    // --- Module 9: Real OMR Answer Sheet Scanner & Subjective Crop-Slicer (扫卡与网阅) ---
+    let omrState = {
+      paperId: null,
+      studentName: '',
+      studentNo: '',
+      img: null,
+      // Normalized ROI box for the OMR bubble area (0..1) — draggable/adjustable by user
+      omrROI: { x: 0.05, y: 0.30, w: 0.41, h: 0.24 },
+      threshold: 165, // darkness threshold (0..255, lower = darker)
+      detectedAnswers: {}, // qId -> 'A' | 'B' | ...
+      crops: {}, // qId -> dataUrl
+      uploadedCrops: {} // qId -> /media/...
+    };
+
+    function renderOMRView(area) {
+      if (!omrState.paperId && db.papers[0]) omrState.paperId = db.papers[0].id;
+      const paper = db.papers.find(p => p.id === omrState.paperId) || db.papers[0];
+      if (!paper) { area.innerHTML = `<div class="p-10 text-center text-xs text-zinc-400">暂无试卷</div>`; return; }
+
+      const numbered = [];
+      let qn = 1;
+      paper.items.forEach((it, idx) => { const q = resolvePaperQuestion(it, idx); if (q) numbered.push({ n: qn++, it, q }); });
+      const objItems = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
+      const subjItems = numbered.filter(x => x.q.type === 'short');
+
+      area.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end gap-3">
+              <div>
+                <div class="text-[11px] text-zinc-500 mb-1">目标试卷</div>
+                <select onchange="omrState.paperId=Number(this.value); omrState.detectedAnswers={}; omrState.crops={}; renderOMRView(document.getElementById('content-area'))" class="rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5 font-medium">
+                  ${db.papers.map(p=>`<option value="${p.id}" ${p.id===paper.id?'selected':''}>${p.title}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <div class="text-[11px] text-zinc-500 mb-1">考生姓名</div>
+                <input value="${escapeHtml(omrState.studentName)}" oninput="omrState.studentName=this.value" list="roster-names" placeholder="输入或选择花名册学生" class="px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark w-36"/>
+                <datalist id="roster-names">${(db.students||[]).map(s=>`<option value="${escapeHtml(s.name)}">${escapeHtml(s.studentNo)}</option>`).join('')}</datalist>
+              </div>
+              <div>
+                <div class="text-[11px] text-zinc-500 mb-1">准考证号</div>
+                <input value="${escapeHtml(omrState.studentNo)}" oninput="omrState.studentNo=this.value" placeholder="14位考生号" class="font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark w-40"/>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="px-3.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:border-zinc-900 cursor-pointer font-medium">
+                上传答题卡扫描图 / 照片
+                <input type="file" accept="image/*" onchange="loadOMRImage(this.files[0]); this.value=''" class="hidden"/>
+              </label>
+              <button onclick="runOMRDetection()" ${!omrState.img?'disabled':''} class="px-3.5 py-1.5 rounded-md border border-zinc-900 dark:border-zinc-100 font-medium disabled:opacity-40">自动识读涂卡 + 切块</button>
+              <button onclick="submitOMRAttempt()" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">入库并进入流水线网阅 →</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+            <!-- Left: Interactive Canvas with OMR ROI Overlay -->
+            <div class="xl:col-span-7 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-semibold">答题卡图像识别画布（绿框 = 选择题 OMR 扫描区）</span>
+                <div class="flex items-center gap-2 text-[11px]">
+                  <span class="text-zinc-500">涂黑阈值</span>
+                  <input type="range" min="80" max="225" value="${omrState.threshold}" oninput="omrState.threshold=Number(this.value); drawOMRCanvas()" class="w-24 accent-zinc-900"/>
+                  <span class="font-mono w-7">${omrState.threshold}</span>
+                </div>
+              </div>
+              ${omrState.img ? `
+                <div class="grid grid-cols-4 gap-2 text-[11px] bg-bg-light dark:bg-bg-dark p-2 rounded border border-line-light dark:border-line-dark">
+                  <label>左 X% <input type="number" step="1" min="0" max="90" value="${Math.round(omrState.omrROI.x*100)}" oninput="omrState.omrROI.x=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
+                  <label>上 Y% <input type="number" step="1" min="0" max="90" value="${Math.round(omrState.omrROI.y*100)}" oninput="omrState.omrROI.y=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
+                  <label>宽 W% <input type="number" step="1" min="5" max="100" value="${Math.round(omrState.omrROI.w*100)}" oninput="omrState.omrROI.w=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
+                  <label>高 H% <input type="number" step="1" min="5" max="100" value="${Math.round(omrState.omrROI.h*100)}" oninput="omrState.omrROI.h=Number(this.value)/100; drawOMRCanvas()" class="w-12 font-mono px-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark"/></label>
+                </div>
+                <canvas id="omr-canvas" class="w-full rounded border border-line-light dark:border-line-dark bg-zinc-100"></canvas>
+              ` : `
+                <div class="py-20 text-center border-2 border-dashed border-line-light dark:border-line-dark rounded-md space-y-2">
+                  <div class="font-medium text-sm">上传已填涂的 WePaper 纸质答题卡扫描件或手机拍照图</div>
+                  <div class="text-zinc-400">支持像素灰度自动识别 2B 铅笔涂卡（可手动点改校对），并自动切块裁剪主观题手写区入库供老师网阅</div>
+                </div>
+              `}
+            </div>
+
+            <!-- Right: Detected OMR Bubbles (click-to-verify) + Subjective Crops -->
+            <div class="xl:col-span-5 space-y-4">
+              <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold">客观题识读结果（共 ${objItems.length} 题 · 点击可人工校对）</span>
+                  <span class="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">已识 ${Object.keys(omrState.detectedAnswers).length} 题</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-64 overflow-y-auto">
+                  ${objItems.map(({ n, q }) => {
+                    const val = omrState.detectedAnswers[String(q.id)] || '';
+                    const opts = q.type === 'true_false' ? ['正确', '错误'] : ['A', 'B', 'C', 'D'];
+                    return `
+                      <div class="flex items-center justify-between gap-1 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light/60 dark:bg-bg-dark/40">
+                        <span class="font-mono font-semibold text-[11px]">${String(n).padStart(2,'0')}</span>
+                        <div class="flex gap-0.5">
+                          ${opts.map(o => `<button type="button" onclick="toggleOMRAns('${q.id}','${o}','${q.type}')" class="px-1 py-px rounded text-[10px] font-mono ${val.split(',').includes(o)?'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold':'text-zinc-400 hover:text-zinc-900'}">${o==='正确'?'T':o==='错误'?'F':o}</button>`).join('')}
+                        </div>
+                      </div>`;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-4 space-y-3">
+                <div class="font-semibold">主观题手写切块预览（共 ${subjItems.length} 题 · 提交后进入流水线阅卷）</div>
+                <div class="space-y-2 max-h-64 overflow-y-auto">
+                  ${subjItems.map(({ n, q }) => {
+                    const cropUrl = omrState.crops[String(q.id)];
+                    return `
+                      <div class="p-2 rounded border border-line-light dark:border-line-dark bg-bg-light/50 dark:bg-bg-dark/30 space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="font-mono font-semibold">第 ${n} 题</span>
+                          <label class="text-zinc-500 hover:underline cursor-pointer">单独上传本题手写图<input type="file" accept="image/*" onchange="uploadSingleSubjCrop('${q.id}', this.files[0]); this.value=''" class="hidden"/></label>
+                        </div>
+                        ${cropUrl ? `<img src="${cropUrl}" class="max-h-24 w-full object-contain rounded bg-white border border-line-light"/>` : `<div class="text-[11px] text-zinc-400">点击「自动识读涂卡 + 切块」或手动上传本题拍照图</div>`}
+                      </div>`;
+                  }).join('') || `<div class="text-zinc-400">本卷无主观题</div>`}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      if (omrState.img) setTimeout(drawOMRCanvas, 20);
+    }
+
+    function loadOMRImage(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          omrState.img = img;
+          omrState.detectedAnswers = {};
+          omrState.crops = {};
+          renderOMRView(document.getElementById('content-area'));
+          toast('已加载答题卡图像，调整绿框对准选择题区后点击「自动识读」');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function drawOMRCanvas() {
+      const cvs = document.getElementById('omr-canvas');
+      if (!cvs || !omrState.img) return;
+      const img = omrState.img;
+      cvs.width = img.naturalWidth;
+      cvs.height = img.naturalHeight;
+      const ctx = cvs.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const r = omrState.omrROI;
+      ctx.strokeStyle = '#10B981';
+      ctx.lineWidth = Math.max(3, cvs.width * 0.003);
+      ctx.strokeRect(r.x * cvs.width, r.y * cvs.height, r.w * cvs.width, r.h * cvs.height);
+    }
+
+    function runOMRDetection() {
+      if (!omrState.img) return;
+      const paper = db.papers.find(p => p.id === omrState.paperId);
+      if (!paper) return;
+      const cvs = document.getElementById('omr-canvas');
+      if (!cvs) return;
+      const img = omrState.img;
+      // Draw clean image to read raw pixels without green overlay
+      const off = document.createElement('canvas');
+      off.width = img.naturalWidth; off.height = img.naturalHeight;
+      const ctx = off.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+
+      const numbered = [];
+      let qn = 1;
+      paper.items.forEach((it, idx) => { const q = resolvePaperQuestion(it, idx); if (q) numbered.push({ n: qn++, it, q }); });
+      const objItems = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
+      const subjItems = numbered.filter(x => x.q.type === 'short');
+
+      // Sample 5-row x 3-col group layout inside omrROI
+      const r = omrState.omrROI;
+      const rx = Math.round(r.x * off.width), ry = Math.round(r.y * off.height);
+      const rw = Math.round(r.w * off.width), rh = Math.round(r.h * off.height);
+      const groupCols = 3;
+      const totalGroups = Math.ceil(objItems.length / 5);
+      const groupRows = Math.max(1, Math.ceil(totalGroups / groupCols));
+      const gW = rw / groupCols, gH = rh / groupRows;
+
+      const detected = {};
+      objItems.forEach(({ q }, idx) => {
+        const gIdx = Math.floor(idx / 5);
+        const rInG = idx % 5;
+        const gCol = gIdx % groupCols;
+        const gRow = Math.floor(gIdx / groupCols);
+        const opts = q.type === 'true_false' ? ['正确', '错误'] : ['A', 'B', 'C', 'D'];
+        const cellX0 = rx + gCol * gW + gW * 0.22;
+        const cellW = (gW * 0.72) / opts.length;
+        const cellY = ry + gRow * gH + (rInG + 0.5) * (gH / 5);
+        const scores = opts.map((o, oi) => {
+          const sx = Math.max(0, Math.round(cellX0 + oi * cellW));
+          const sy = Math.max(0, Math.round(cellY - 4));
+          const sw = Math.max(4, Math.round(cellW * 0.65));
+          const sh = Math.max(4, Math.round((gH / 5) * 0.55));
+          const d = ctx.getImageData(sx, sy, Math.min(sw, off.width - sx), Math.min(sh, off.height - sy)).data;
+          let sum = 0;
+          for (let p = 0; p < d.length; p += 4) sum += 0.299 * d[p] + 0.587 * d[p+1] + 0.114 * d[p+2];
+          return { o, lum: sum / (d.length / 4 || 1) };
+        });
+        scores.sort((a, b) => a.lum - b.lum);
+        if (q.type === 'multiple') {
+          const picked = scores.filter(x => x.lum < omrState.threshold).map(x => x.o).sort();
+          if (picked.length) detected[String(q.id)] = picked.join(',');
+        } else if (scores[0] && scores[0].lum < omrState.threshold) {
+          detected[String(q.id)] = scores[0].o;
+        }
+      });
+      omrState.detectedAnswers = detected;
+
+      // Auto-slice right-column subjective regions into individual crop images
+      const crops = {};
+      if (subjItems.length) {
+        const sliceCount = Math.min(subjItems.length, 6);
+        const sx = Math.round(off.width * 0.51), sw = Math.round(off.width * 0.45);
+        const sh = Math.round((off.height * 0.86) / sliceCount);
+        for (let i = 0; i < sliceCount; i++) {
+          const sy = Math.round(off.height * 0.06 + i * sh);
+          const cc = document.createElement('canvas');
+          cc.width = sw; cc.height = sh;
+          cc.getContext('2d').drawImage(off, sx, sy, sw, sh, 0, 0, sw, sh);
+          crops[String(subjItems[i].q.id)] = cc.toDataURL('image/jpeg', 0.82);
+        }
+      }
+      omrState.crops = crops;
+      renderOMRView(document.getElementById('content-area'));
+      toast(`已自动识读 ${Object.keys(detected).length} 道客观题，并切出 ${Object.keys(crops).length} 道主观题手写图`);
+    }
+
+    function toggleOMRAns(qid, opt, type) {
+      const cur = omrState.detectedAnswers[qid] || '';
+      if (type === 'multiple') {
+        const set = new Set(cur.split(',').filter(Boolean));
+        if (set.has(opt)) set.delete(opt); else set.add(opt);
+        omrState.detectedAnswers[qid] = Array.from(set).sort().join(',');
+      } else {
+        omrState.detectedAnswers[qid] = cur === opt ? '' : opt;
+      }
+      renderOMRView(document.getElementById('content-area'));
+    }
+
+    async function uploadSingleSubjCrop(qid, file) {
+      if (!file) return;
+      try {
+        const up = await uploadMediaFile(file);
+        omrState.crops[qid] = up.url;
+        omrState.uploadedCrops[qid] = up.url;
+        renderOMRView(document.getElementById('content-area'));
+        toast('已绑定本题手写图');
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function submitOMRAttempt() {
+      if (!omrState.studentName.trim()) return toast('请填写考生姓名', true);
+      toast('正在上传切块并自动核算客观分...');
+      try {
+        const scanImages = { ...omrState.uploadedCrops };
+        for (const [qid, url] of Object.entries(omrState.crops)) {
+          if (url && url.startsWith('data:')) {
+            const up = await api('/api/media/upload', { method: 'POST', body: JSON.stringify({ dataUrl: url, filename: `crop_${qid}.jpg` }) });
+            scanImages[qid] = up.url;
+          }
+        }
+        const att = await api('/api/omr/submit', {
+          method: 'POST',
+          body: JSON.stringify({
+            paperId: omrState.paperId,
+            studentName: omrState.studentName.trim(),
+            studentNo: omrState.studentNo.trim(),
+            answers: omrState.detectedAnswers,
+            scanImages
+          })
+        });
+        db.attempts.unshift(att);
+        selectedAttemptId = att.id;
+        syncBadges();
+        toast(`扫卡入库成功！客观题自动得分 ${att.objectiveScore} 分，已转入阅卷台`);
+        gradingTab = 'byQuestion';
+        byQuestionPaperId = omrState.paperId;
+        navigate('grading');
+      } catch (err) { toast(err.message, true); }
     }
 
     // --- Boot ---

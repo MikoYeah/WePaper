@@ -55,6 +55,22 @@ type Store interface {
 	SubmitAttempt(ctx context.Context, a *model.Attempt) error
 	SaveGrading(ctx context.Context, id int64, objectiveScore *float64, overrideScores map[string]float64, scores map[string]float64, comments map[string]string, gradingStatus string) error
 
+	// Users & RBAC
+	ListUsers(ctx context.Context) ([]model.User, error)
+	GetUserByUsername(ctx context.Context, username string) (*model.User, error)
+	CreateUser(ctx context.Context, u *model.User) error
+	UpdateUser(ctx context.Context, u *model.User) error
+	DeleteUser(ctx context.Context, id int64) error
+
+	// Classes & Students Roster
+	ListClasses(ctx context.Context) ([]model.ClassGroup, error)
+	CreateClass(ctx context.Context, c *model.ClassGroup) error
+	DeleteClass(ctx context.Context, id int64) error
+	ListStudents(ctx context.Context, classID int64) ([]model.Student, error)
+	CreateStudent(ctx context.Context, st *model.Student) error
+	BulkUpsertStudents(ctx context.Context, classID int64, list []model.Student) (int, error)
+	DeleteStudent(ctx context.Context, id int64) error
+
 	// Utility
 	ResetToSeed(ctx context.Context) error
 }

@@ -134,6 +134,8 @@ func (s *Server) handleExamStart(w http.ResponseWriter, r *http.Request) {
 			Section:    it.Section,
 			Score:      it.Score,
 			BlankLines: it.BlankLines,
+			AudioURL:   q.AudioURL,
+			AudioLimit: q.AudioLimit,
 		})
 	}
 
