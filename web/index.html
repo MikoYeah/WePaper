@@ -280,7 +280,7 @@
     let printPaperId = 1;
     let printZoom = 0.58;
     let printDocType = 'paper'; // 'paper' | 'answerSheet'
-    let answerSheetCfg = { showExamNoGrid: false, essayChars: 800, englishLines: 14, showBorderWarn: true };
+    let answerSheetCfg = { showExamNoGrid: false, examNoDigits: 14, essayChars: 800, englishLines: 14, showBorderWarn: true };
     let showTypstDrawer = false;
     let cachedTypstSource = '';
     let abVariant = 'normal';
@@ -1355,12 +1355,13 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       let items = [...paper.items]; if (abVariant === 'B') items.reverse();
       const blocks = [];
 
-      // 1. Answer Sheet Header (Title + Candidate Info + Barcode + OMR Notice)
+      // 1. Answer Sheet Header (Title + Candidate Info + Barcode + Absent Mark + Notice + Filling Sample)
+      const digits = cfg.examNoDigits || 14;
       const examNoGridHtml = cfg.showExamNoGrid ? `
         <div style="margin-top:6px;border:1px solid #111;padding:4px 6px;font-family:monospace;font-size:9px">
-          <div style="text-align:center;font-family:sans-serif;font-size:10px;font-weight:600;margin-bottom:3px">准考证号填涂区</div>
-          <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px;text-align:center">
-            ${Array.from({length:10}).map(() => `
+          <div style="text-align:center;font-family:sans-serif;font-size:10px;font-weight:600;margin-bottom:3px">准考证号填涂区（${digits} 位）</div>
+          <div style="display:grid;grid-template-columns:repeat(${digits},1fr);gap:2px;text-align:center">
+            ${Array.from({length:digits}).map(() => `
               <div>
                 <div style="height:14px;border:1px solid #111;margin-bottom:2px"></div>
                 ${Array.from({length:10}).map((_,d)=>`<div style="border:1px solid #64748B;height:11px;line-height:10px;margin-bottom:1px;font-size:8px">${d}</div>`).join('')}
@@ -1371,39 +1372,59 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
 
       blocks.push({
         html: `
-          <div style="margin-bottom:10px">
-            <div class="text-center" style="margin-bottom:8px">
+          <div style="margin-bottom:8px">
+            <div class="text-center" style="margin-bottom:7px">
               <div class="paper-hdr-sub font-sans text-zinc-950">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div>
               <div class="paper-hdr-title font-serif text-zinc-950">${escapeHtml(paper.title)} 答题卡${abVariant==='B'?'（B 卷）':''}</div>
             </div>
-            <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-bottom:8px;font-family:sans-serif;font-size:11px">
-              <div style="border:1.5px solid #111;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px">
-                <div>姓　　名 <span style="display:inline-block;width:68%;border-bottom:1px solid #111"></span></div>
-                <div style="display:flex;align-items:center;gap:4px">
-                  <span>准考证号</span>
-                  <span style="display:inline-grid;grid-template-columns:repeat(10,1fr);flex:1;border-left:1px solid #111;border-top:1px solid #111">
-                    ${Array(10).fill('<span style="height:18px;border-right:1px solid #111;border-bottom:1px solid #111"></span>').join('')}
+            <div style="display:grid;grid-template-columns:1.45fr 1fr;gap:8px;margin-bottom:6px;font-family:sans-serif;font-size:11px">
+              <div style="border:1.5px solid #111;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:7px">
+                <div style="display:flex;align-items:flex-end;gap:6px"><span style="white-space:nowrap">姓　　名</span><span style="flex:1;border-bottom:1px solid #111;height:16px"></span></div>
+                <div style="display:flex;align-items:center;gap:5px">
+                  <span style="white-space:nowrap">准考证号</span>
+                  <span style="display:inline-grid;grid-template-columns:repeat(${digits},1fr);flex:1;border-left:1px solid #111;border-top:1px solid #111">
+                    ${Array(digits).fill('<span style="height:18px;border-right:1px solid #111;border-bottom:1px solid #111"></span>').join('')}
                   </span>
                 </div>
-                <div style="display:flex;justify-content:space-between;gap:8px">
-                  <span>考场号 <span style="display:inline-block;width:48px;border-bottom:1px solid #111"></span></span>
-                  <span>座位号 <span style="display:inline-block;width:48px;border-bottom:1px solid #111"></span></span>
-                </div>
-                <div style="font-size:10px;color:#334155;display:flex;align-items:center;gap:6px;padding-top:2px;border-top:1px dashed #CBD5E1">
-                  <span>缺考标记</span><span class="as-bubble" style="width:18px;height:11px"></span><span style="color:#64748B">（缺考考生由监考员填涂）</span>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                  <div style="display:flex;align-items:center;gap:5px">
+                    <span style="white-space:nowrap">考 场 号</span>
+                    <span style="display:inline-grid;grid-template-columns:repeat(3,18px);border-left:1px solid #111;border-top:1px solid #111">
+                      ${Array(3).fill('<span style="height:18px;border-right:1px solid #111;border-bottom:1px solid #111"></span>').join('')}
+                    </span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px">
+                    <span style="white-space:nowrap">座 位 号</span>
+                    <span style="display:inline-grid;grid-template-columns:repeat(2,18px);border-left:1px solid #111;border-top:1px solid #111">
+                      ${Array(2).fill('<span style="height:18px;border-right:1px solid #111;border-bottom:1px solid #111"></span>').join('')}
+                    </span>
+                  </div>
                 </div>
               </div>
-              <div style="border:1.5px dashed #475569;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#475569">
-                <div style="font-weight:700;font-size:12px;color:#111;margin-bottom:3px">贴 条 形 码 区</div>
-                <div style="font-size:10px;line-height:1.5">正面朝上，切勿贴出虚线方框</div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <div style="flex:1;border:1.5px dashed #475569;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#475569">
+                  <div style="font-weight:700;font-size:12px;color:#111;margin-bottom:2px">贴 条 形 码 区</div>
+                  <div style="font-size:9.5px;line-height:1.4">正面朝上，切勿贴出虚线方框</div>
+                </div>
+                <div style="border:1.5px solid #111;padding:4px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px">
+                  <span style="font-weight:700;color:#111;white-space:nowrap">缺考标记 <span class="as-bubble" style="width:18px;height:11px;vertical-align:middle;margin-left:3px"></span></span>
+                  <span style="font-size:9px;color:#52525B">考生禁填，监考员用2B铅笔填涂</span>
+                </div>
               </div>
             </div>
             ${examNoGridHtml}
-            <div style="border:1px solid #111;padding:6px 8px;font-size:10.5px;line-height:1.55;font-family:sans-serif;margin-top:6px">
-              <div style="font-weight:700;margin-bottom:2px">注意事项</div>
-              <div>1. 答题前，考生先将自己的姓名、准考证号填写清楚，并认真核准条形码上的准考证号、姓名及科目。</div>
-              <div>2. 选择题必须使用 2B 铅笔填涂，正确填涂样例：<span style="display:inline-block;width:16px;height:9px;background:#111;vertical-align:middle"></span>；非选择题必须使用 0.5 毫米黑色字迹签字笔作答，字迹工整。</div>
-              <div>3. 请按题号顺序在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效；在草稿纸、试题卷上答题无效。</div>
+            <div style="display:grid;grid-template-columns:1fr 142px;gap:8px;margin-top:6px;font-family:sans-serif">
+              <div style="border:1px solid #111;padding:5px 8px;font-size:10px;line-height:1.55">
+                <div style="font-weight:700;margin-bottom:1px">注意事项</div>
+                <div>1. 答题前，考生先将自己的姓名、准考证号填写清楚，并认真核准条形码上的信息。</div>
+                <div>2. 选择题须用 2B 铅笔填涂；非选择题须用 0.5 毫米黑色签字笔在各题区域内作答。</div>
+                <div>3. 超出黑色矩形边框限定区域的答案无效；在草稿纸、试题卷上答题无效。</div>
+              </div>
+              <div style="border:1px solid #111;padding:5px 7px;font-size:10px;display:flex;flex-direction:column;justify-content:space-between">
+                <div style="font-weight:700;text-align:center;border-bottom:1px solid #E2E8F0;padding-bottom:2px">填涂样例</div>
+                <div style="display:flex;align-items:center;justify-content:space-between"><span>正确填涂</span><span style="display:inline-block;width:18px;height:10px;background:#111"></span></div>
+                <div style="display:flex;align-items:center;justify-content:space-between"><span>错误填涂</span><span style="display:inline-flex;gap:2px"><span class="as-bubble" style="width:14px;height:10px;font-size:8px">✓</span><span class="as-bubble" style="width:14px;height:10px;font-size:8px">×</span><span class="as-bubble" style="width:14px;height:10px;font-size:8px">—</span></span></div>
+              </div>
             </div>
           </div>`
       });
@@ -2022,6 +2043,14 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
             </div>
             ${isAS ? `
               <div class="space-y-2.5 pt-2.5 border-t border-line-light dark:border-line-dark">
+                <div>
+                  <div class="text-[11px] text-zinc-500 mb-1">准考证号位数</div>
+                  <select onchange="answerSheetCfg.examNoDigits=Number(this.value); renderPrintView(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1">
+                    <option value="14" ${(answerSheetCfg.examNoDigits||14)===14?'selected':''}>14 位（河南高考标准考生号）</option>
+                    <option value="12" ${answerSheetCfg.examNoDigits===12?'selected':''}>12 位（地市联考）</option>
+                    <option value="10" ${answerSheetCfg.examNoDigits===10?'selected':''}>10 位（校内模拟考）</option>
+                  </select>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div><div class="text-[11px] text-zinc-500 mb-1">语文作文方格</div><select onchange="answerSheetCfg.essayChars=Number(this.value); renderPrintView(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="800" ${answerSheetCfg.essayChars===800?'selected':''}>800 字标准格</option><option value="1000" ${answerSheetCfg.essayChars===1000?'selected':''}>1000 字加长格</option></select></div>
                   <div><div class="text-[11px] text-zinc-500 mb-1">英语写作横线</div><select onchange="answerSheetCfg.englishLines=Number(this.value); renderPrintView(document.getElementById('content-area'))" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1"><option value="12" ${answerSheetCfg.englishLines===12?'selected':''}>12 行</option><option value="14" ${answerSheetCfg.englishLines===14?'selected':''}>14 行</option><option value="16" ${answerSheetCfg.englishLines===16?'selected':''}>16 行</option></select></div>
