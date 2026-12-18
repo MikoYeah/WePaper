@@ -121,8 +121,8 @@ func (s *Server) handleExamStart(w http.ResponseWriter, r *http.Request) {
 		qMap[q.ID] = q
 	}
 	pubQuestions := make([]model.PublicQuestion, 0, len(paper.Items))
-	for _, it := range paper.Items {
-		q, ok := qMap[it.QuestionID]
+	for idx, it := range paper.Items {
+		q, ok := model.ResolveQuestion(it, qMap, idx)
 		if !ok {
 			continue
 		}
@@ -248,8 +248,8 @@ func (s *Server) handleExamSubmit(w http.ResponseWriter, r *http.Request) {
 
 	var objScore float64
 	hasShort := false
-	for _, it := range paper.Items {
-		q, ok := qMap[it.QuestionID]
+	for idx, it := range paper.Items {
+		q, ok := model.ResolveQuestion(it, qMap, idx)
 		if !ok {
 			continue
 		}

@@ -252,10 +252,10 @@
     let questionBasket = new Set();
     let editingQuestion = null; // Full-page Question Authoring Studio state
     let editingPaper = null;
-    let builderShowBank = true;
     let builderRightTab = 'layout'; // layout | matrix
-    let builderZoom = 0.56;
-    let builderFilter = { kw: '', type: 'all', subject: 'all' };
+    let builderZoom = 0.62;
+    let pickerState = { section: '一、单项选择题', kw: '', type: 'all', subject: 'all' };
+    let modalQDraft = null;
     let importingPaper = null;  // Full-page Paper Import Studio state
     let importSourceMode = 'file'; // file | text
     let settingsTab = 'org'; // org | print | exam | backup | api
@@ -353,6 +353,14 @@
     function calcAttemptTotal(a) { return Number(a.objectiveScore || 0) + Object.values(a.subjectiveScores || {}).reduce((s, v) => s + Number(v || 0), 0); }
     function calcPaperTotal(p) { return (p.items || []).reduce((s, it) => s + Number(it.score || 0), 0); }
     function getQuestionById(id) { return db.questions.find(q => q.id === Number(id)); }
+    function resolvePaperQuestion(it, idx = 0) {
+      if (it && it.inline) {
+        const q = { ...it.inline };
+        if (!q.id) q.id = it.questionId || -(idx + 1);
+        return q;
+      }
+      return getQuestionById(it?.questionId);
+    }
     function splitBlanks(s) { return String(s || '').replace(/；/g, ';').split(';').map(x => x.trim()); }
     function autoScoreQuestion(q, it, ans) {
       if (!q || q.type === 'short') return null;
@@ -1173,7 +1181,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         items: []
       };
       const fmt = PAPER_FORMATS[editingPaper.layout?.pageSize] || PAPER_FORMATS['8K'];
-      builderZoom = Math.max(0.46, Number((fmt.defaultZoom - (builderShowBank ? 0.06 : 0)).toFixed(2)));
+      builderZoom = fmt.defaultZoom;
       renderPapersView(document.getElementById('content-area'));
     }
 
@@ -1206,12 +1214,21 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         </div>` : '';
 
       let qNum = 1;
-      const bodyHtml = sections.length ? sections.map(sec => `
-        <div class="mb-4">
-          <h3 class="font-bold text-[13.5px] mb-2 pb-1 border-b border-zinc-400" style="break-after:avoid;">${escapeHtml(sec.name)}（共 ${sec.total} 分）</h3>
+      const bodyHtml = sections.length ? sections.map(sec => {
+        const secEsc = escapeHtml(sec.name).replace(/'/g, "\\'");
+        return `
+        <div class="mb-5">
+          <div class="flex items-center justify-between border-b border-zinc-400 mb-2 pb-1" style="break-after:avoid;">
+            <h3 class="font-bold text-[13.5px]">${escapeHtml(sec.name)}（共 ${sec.total} 分）</h3>
+            <div class="font-sans text-[11px] flex items-center gap-1.5 text-zinc-500">
+              <button type="button" onclick="openPaperBankPicker('${secEsc}')" class="px-1.5 py-0.5 rounded hover:bg-zinc-100 hover:text-zinc-900">+ 选题</button>
+              <button type="button" onclick="openPaperItemEditor(null, '${secEsc}')" class="px-1.5 py-0.5 rounded hover:bg-zinc-100 hover:text-zinc-900">+ 新写一题</button>
+            </div>
+          </div>
           ${sec.entries.map(({ it, flatIdx }) => {
-            const q = getQuestionById(it.questionId); if (!q) return '';
+            const q = resolvePaperQuestion(it, flatIdx); if (!q) return '';
             const n = qNum++;
+            const originTag = !it.questionId ? `<span class="px-1 rounded bg-blue-500/20 text-blue-200 text-[10px]">仅本卷</span>` : (it.inline ? `<span class="px-1 rounded bg-amber-500/25 text-amber-200 text-[10px]">本卷已改</span>` : '');
             const opts = (q.options||[]).length ? (q.type==='true_false'
               ? `<div class="mt-1 pl-4 text-[0.94em] flex gap-6">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>`
               : `<div class="mt-1 pl-4 grid grid-cols-2 gap-x-6 gap-y-0.5 text-[0.94em]">${q.options.map((o,i)=>`<div><strong>${String.fromCharCode(65+i)}.</strong> ${formatMath(o)}</div>`).join('')}</div>`) : '';
@@ -1226,21 +1243,37 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
             return `
               <div class="question-block canvas-q-block mb-3.5 px-2 py-1.5 -mx-2" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}">
                 <!-- Hover Floating Toolbar directly on the Paper -->
-                <div class="canvas-q-tools absolute -top-3 right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 text-white font-sans text-[11px] shadow-md">
-                  <label class="flex items-center gap-0.5">分值<input type="number" step="0.5" min="0" value="${it.score}" onchange="editingPaper.items[${flatIdx}].score=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-10 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>
-                  ${q.type==='short' ? `<label class="flex items-center gap-0.5 ml-1">留白<input type="number" min="0" max="15" value="${it.blankLines}" onchange="editingPaper.items[${flatIdx}].blankLines=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-9 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/>行</label>` : ''}
+                <div class="canvas-q-tools absolute -top-3.5 right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 text-white font-sans text-[11px] shadow-lg">
+                  ${originTag}
+                  <button type="button" onclick="openPaperItemEditor(${flatIdx}, '${secEsc}')" class="px-1.5 py-px rounded bg-zinc-700 hover:bg-zinc-600">编辑</button>
+                  <button type="button" onclick="swapBuilderQuestion(${flatIdx})" class="px-1.5 py-px rounded hover:bg-zinc-700" title="从题库同题型换一题">换题</button>
+                  <label class="flex items-center gap-0.5 ml-0.5">分<input type="number" step="0.5" min="0" value="${it.score}" onchange="editingPaper.items[${flatIdx}].score=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-10 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>
+                  ${q.type==='short' ? `<label class="flex items-center gap-0.5">留白<input type="number" min="0" max="15" value="${it.blankLines}" onchange="editingPaper.items[${flatIdx}].blankLines=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-8 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>` : ''}
                   <button type="button" onclick="moveBuilderItem(${flatIdx},-1)" class="px-1 hover:text-amber-300" title="上移">↑</button>
                   <button type="button" onclick="moveBuilderItem(${flatIdx},1)" class="px-1 hover:text-amber-300" title="下移">↓</button>
-                  <button type="button" onclick="toggleBuilderItem(${q.id})" class="px-1 hover:text-red-400" title="移出试卷">✕</button>
+                  <button type="button" onclick="editingPaper.items.splice(${flatIdx},1); renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1 hover:text-red-400" title="移除">✕</button>
                 </div>
                 <div><strong>${n}.</strong>（${it.score}分）${formatMath(q.content)}</div>
                 ${opts}${blanks}${ans}
               </div>`;
           }).join('')}
-        </div>`).join('') : `
-        <div class="my-16 py-16 px-8 border border-dashed border-zinc-300 rounded text-center font-sans text-zinc-400 space-y-2">
-          <div class="text-sm font-medium text-zinc-500">当前卷面为空</div>
-          <div class="text-xs">从左侧题库点击任意试题，或点击右上角「随机补 2 题」，试题将按真实印刷样式实时排入卷面</div>
+        </div>`;
+      }).join('') + `
+        <div class="mt-4 pt-3 border-t border-dashed border-zinc-300 flex flex-wrap items-center justify-center gap-2 font-sans text-xs text-zinc-600" style="column-span: all;">
+          <button type="button" onclick="openPaperBankPicker()" class="px-3 py-1.5 rounded border border-zinc-300 bg-white hover:border-zinc-900 hover:text-zinc-900">+ 从题库继续选题</button>
+          <button type="button" onclick="openPaperItemEditor(null, '')" class="px-3 py-1.5 rounded border border-zinc-300 bg-white hover:border-zinc-900 hover:text-zinc-900">+ 现场新写一题</button>
+        </div>`
+      : `
+        <div class="my-12 py-16 px-8 border border-dashed border-zinc-300 rounded-md text-center font-sans space-y-4" style="column-span: all;">
+          <div class="space-y-1">
+            <div class="text-sm font-semibold text-zinc-700">在真实卷面上直接开始组卷</div>
+            <div class="text-xs text-zinc-400">可从题库挑题、现场新写仅属于本卷的题目，或随时对卷面里的任意题目进行局部修改 / 同步回题库</div>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2.5 text-xs">
+            <button type="button" onclick="openPaperBankPicker('一、单项选择题')" class="px-4 py-2 rounded-md bg-zinc-900 text-white font-medium hover:bg-zinc-800">+ 从题库选题</button>
+            <button type="button" onclick="openPaperItemEditor(null, '一、单项选择题')" class="px-4 py-2 rounded-md border border-zinc-300 bg-white text-zinc-800 hover:border-zinc-900">+ 现场新写一题</button>
+            <button type="button" onclick="randomPickToBuilder(5)" class="px-4 py-2 rounded-md border border-zinc-300 bg-white text-zinc-600 hover:border-zinc-900">随机抽 5 题试排</button>
+          </div>
         </div>`;
 
       const footerHtml = l.showFooter ? (fmt.cols === 2
@@ -1263,19 +1296,12 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
 
     function renderPaperBuilderStudio(area) {
       const total = calcPaperTotal(editingPaper), diffCounts = [0,0,0,0,0], typeScores = {}, tagCounts = {};
-      editingPaper.items.forEach(it => {
-        const q = getQuestionById(it.questionId); if (!q) return;
+      editingPaper.items.forEach((it, idx) => {
+        const q = resolvePaperQuestion(it, idx); if (!q) return;
         diffCounts[(q.difficulty||2)-1]++; typeScores[q.type] = (typeScores[q.type]||0) + Number(it.score||0);
         (q.tags||[]).forEach(t => tagCounts[t] = (tagCounts[t]||0) + 1);
       });
-      const avgDiff = editingPaper.items.length ? (editingPaper.items.reduce((s,it)=>s+(getQuestionById(it.questionId)?.difficulty||2),0)/editingPaper.items.length).toFixed(1) : '0.0';
-      const allTags = Array.from(new Set(db.questions.flatMap(q => q.tags || [])));
-      const bankFiltered = db.questions.filter(q => {
-        const mKw = !builderFilter.kw || q.content.toLowerCase().includes(builderFilter.kw.toLowerCase());
-        const mType = builderFilter.type === 'all' || q.type === builderFilter.type;
-        const mSubj = builderFilter.subject === 'all' || (q.tags || []).includes(builderFilter.subject);
-        return mKw && mType && mSubj;
-      });
+      const avgDiff = editingPaper.items.length ? (editingPaper.items.reduce((s,it,idx)=>s+(resolvePaperQuestion(it,idx)?.difficulty||2),0)/editingPaper.items.length).toFixed(1) : '0.0';
       const l = editingPaper.layout, fmt = PAPER_FORMATS[l.pageSize] || PAPER_FORMATS['8K'];
       const padPx = Math.round((l.marginMm || 18) * 2.7), padLeft = l.showSeal ? padPx + 52 : padPx;
 
@@ -1285,55 +1311,27 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line-light dark:border-line-dark">
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="editingPaper=null; renderPapersView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">← 返回</button>
-              <button onclick="builderShowBank=!builderShowBank; renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${builderShowBank?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark text-zinc-500'}">${builderShowBank?'收起题库':'展开题库'}</button>
+              <button onclick="openPaperBankPicker()" class="px-2.5 py-1 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">+ 从题库选题</button>
+              <button onclick="openPaperItemEditor(null, '')" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">+ 现场新写一题</button>
               <span class="h-3.5 w-px bg-line-light dark:bg-line-dark"></span>
               <span class="font-mono text-zinc-500">${fmt.short} · ${editingPaper.items.length} 题 · ${total} 分</span>
               <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">
                 <button onclick="builderZoom=Math.max(0.4,Number((builderZoom-0.06).toFixed(2))); renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1">−</button>
                 <span class="font-mono text-[11px] w-9 text-center tnum">${Math.round(builderZoom*100)}%</span>
                 <button onclick="builderZoom=Math.min(1.05,Number((builderZoom+0.06).toFixed(2))); renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1">+</button>
+                <button onclick="builderZoom=${fmt.defaultZoom}; renderPaperBuilderStudio(document.getElementById('content-area'))" class="text-[10px] text-zinc-400 hover:text-zinc-900 dark:hover:text-white ml-0.5">适配</button>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="sortBuilderByType()" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">按题型归类</button>
-              <button onclick="randomPickToBuilder()" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">随机补 2 题</button>
               <button onclick="saveEditingPaper(true)" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">保存并打印</button>
               <button onclick="saveEditingPaper(false)" class="px-3.5 py-1 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存试卷</button>
             </div>
           </div>
 
-          <!-- WYSIWYG 3-Pane Layout -->
+          <!-- Paper-First 2-Pane Layout (9 cols Paper + 3 cols Inspector) -->
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-            ${builderShowBank ? `
-              <!-- Left Collapsible Question Bank Drawer -->
-              <div class="xl:col-span-3 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-3 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span class="font-semibold">题库快选</span>
-                  <span class="font-mono text-[11px] text-zinc-400">${bankFiltered.length} 题</span>
-                </div>
-                <input value="${builderFilter.kw}" oninput="builderFilter.kw=this.value; renderPaperBuilderStudio(document.getElementById('content-area'))" placeholder="搜索题干..." class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark focus:outline-none" />
-                <div class="grid grid-cols-2 gap-1.5">
-                  <select onchange="builderFilter.subject=this.value; renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">
-                    <option value="all" ${builderFilter.subject==='all'?'selected':''}>全部学科</option>
-                    ${SUBJECT_TAGS.filter(s=>allTags.includes(s)).map(s=>`<option value="${s}" ${builderFilter.subject===s?'selected':''}>${s}</option>`).join('')}
-                  </select>
-                  <select onchange="builderFilter.type=this.value; renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">
-                    <option value="all" ${builderFilter.type==='all'?'selected':''}>全部题型</option>
-                    ${Object.entries(TYPE_SHORT).map(([k,v])=>`<option value="${k}" ${builderFilter.type===k?'selected':''}>${v}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="divide-y divide-line-light dark:divide-line-dark max-h-[640px] overflow-y-auto -mx-3 px-3">
-                  ${bankFiltered.map(q => {
-                    const picked = editingPaper.items.some(it => it.questionId === q.id);
-                    return `<div onclick="toggleBuilderItem(${q.id})" class="py-2.5 cursor-pointer flex items-start justify-between gap-2 hover:bg-muted-light/40 dark:hover:bg-muted-dark/40 -mx-2 px-2 rounded ${picked?'bg-muted-light/60 dark:bg-muted-dark/60':''}"><div class="min-w-0"><div class="text-[10px] text-zinc-400 mb-0.5">[${TYPE_SHORT[q.type]}] ${(q.tags||[])[0]||''} · 难度${q.difficulty}</div><div class="line-clamp-2 leading-relaxed">${formatMath(q.content)}</div></div><span class="shrink-0 font-mono text-[11px] ${picked?'text-emerald-600 dark:text-emerald-400 font-semibold':'text-zinc-400'}">${picked?'✓':'+'}</span></div>`;
-                  }).join('')}
-                </div>
-              </div>
-            ` : ''}
-
-            <!-- Center Live Interactive Paper Sheet -->
-            <div class="${builderShowBank ? 'xl:col-span-6' : 'xl:col-span-9'} print-desk rounded-lg border border-line-light dark:border-line-dark p-4 sm:p-6 overflow-x-auto min-h-[76vh] flex flex-col items-center">
-              <div class="mb-3 text-[11px] text-zinc-500 dark:text-zinc-400">提示：点击卷面主/副标题可直接编辑；鼠标移至任意题目上方可调分值、留白、排序或移除</div>
+            <div class="xl:col-span-9 print-desk rounded-lg border border-line-light dark:border-line-dark p-4 sm:p-6 overflow-x-auto min-h-[78vh] flex flex-col items-center">
               <div class="w-full flex justify-center overflow-visible" style="min-height: ${Math.round((fmt.cols===2?1020:1123)*builderZoom)}px">
                 <div style="transform: scale(${builderZoom}); transform-origin: top center; padding: ${padPx}px ${padPx}px ${padPx}px ${padLeft}px;" class="paper-sheet ${fmt.cls} shrink-0">
                   ${buildEditablePaperHTML(editingPaper, fmt)}
@@ -1352,7 +1350,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                 <div class="space-y-3">
                   <div>
                     <div class="flex justify-between text-[11px] text-zinc-500 mb-1"><span>纸张规格</span><span class="font-mono">${fmt.mm}</span></div>
-                    <div class="space-y-1">${Object.entries(PAPER_FORMATS).map(([k,f])=>`<button onclick="editingPaper.layout.pageSize='${k}'; builderZoom=Math.max(0.46,Number((${f.defaultZoom}-(builderShowBank?0.06:0)).toFixed(2))); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-full px-2.5 py-1.5 rounded border text-left flex justify-between ${l.pageSize===k?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark'}"><span>${f.label}</span><span class="font-mono text-[10px] text-zinc-500">${k}</span></button>`).join('')}</div>
+                    <div class="space-y-1">${Object.entries(PAPER_FORMATS).map(([k,f])=>`<button onclick="editingPaper.layout.pageSize='${k}'; builderZoom=${f.defaultZoom}; renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-full px-2.5 py-1.5 rounded border text-left flex justify-between ${l.pageSize===k?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark'}"><span>${f.label}</span><span class="font-mono text-[10px] text-zinc-500">${k}</span></button>`).join('')}</div>
                   </div>
                   <div class="grid grid-cols-2 gap-1 p-0.5 rounded bg-muted-light dark:bg-muted-dark">
                     <button onclick="editingPaper.layout.mode='student'; renderPaperBuilderStudio(document.getElementById('content-area'))" class="py-1 rounded ${l.mode==='student'?'bg-panel-light dark:bg-panel-dark font-medium':''}">学生卷</button>
@@ -1382,11 +1380,222 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         </div>
       `;
     }
+
+    // --- On-Paper Bank Picker Modal (直接在卷面上点选入卷) ---
+    function openPaperBankPicker(targetSection = '') {
+      pickerState.section = targetSection;
+      renderPaperBankPickerModal();
+    }
+
+    function renderPaperBankPickerModal() {
+      const allTags = Array.from(new Set(db.questions.flatMap(q => q.tags || [])));
+      const list = db.questions.filter(q => {
+        const mKw = !pickerState.kw || q.content.toLowerCase().includes(pickerState.kw.toLowerCase());
+        const mType = pickerState.type === 'all' || q.type === pickerState.type;
+        const mSubj = pickerState.subject === 'all' || (q.tags || []).includes(pickerState.subject);
+        return mKw && mType && mSubj;
+      });
+      openModal(pickerState.section ? `从题库选题 → ${pickerState.section}` : '从题库选题加入卷面', `
+        <div class="space-y-3 text-xs">
+          <div class="flex flex-wrap gap-2">
+            <input value="${escapeHtml(pickerState.kw)}" oninput="pickerState.kw=this.value; renderPaperBankPickerModal()" placeholder="搜索题干关键词..." class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark focus:outline-none" />
+            <select onchange="pickerState.subject=this.value; renderPaperBankPickerModal()" class="px-2 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">
+              <option value="all" ${pickerState.subject==='all'?'selected':''}>全部学科</option>
+              ${SUBJECT_TAGS.filter(s=>allTags.includes(s)).map(s=>`<option value="${s}" ${pickerState.subject===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+            <select onchange="pickerState.type=this.value; renderPaperBankPickerModal()" class="px-2 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">
+              <option value="all" ${pickerState.type==='all'?'selected':''}>全部题型</option>
+              ${Object.entries(TYPE_LABELS).map(([k,v])=>`<option value="${k}" ${pickerState.type===k?'selected':''}>${v}</option>`).join('')}
+            </select>
+          </div>
+          <div class="divide-y divide-line-light dark:divide-line-dark max-h-[55vh] overflow-y-auto border border-line-light dark:border-line-dark rounded-md">
+            ${list.map(q => {
+              const picked = editingPaper.items.some(it => it.questionId === q.id);
+              return `
+                <div class="p-3 flex items-start justify-between gap-3 hover:bg-muted-light/40 dark:hover:bg-muted-dark/40 ${picked?'bg-muted-light/60 dark:bg-muted-dark/50':''}">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[11px] text-zinc-400 mb-0.5">[${TYPE_SHORT[q.type]}] ${(q.tags||[]).slice(0,2).join(' · ')} · 难度${q.difficulty}</div>
+                    <div class="leading-relaxed">${formatMath(q.content)}</div>
+                  </div>
+                  <button onclick="pickQuestionToPaper(${q.id})" class="shrink-0 px-2.5 py-1 rounded font-medium ${picked ? 'bg-emerald-600 text-white' : 'border border-line-light dark:border-line-dark hover:border-zinc-900'}">${picked ? '已加入 ✓' : '+ 加入'}</button>
+                </div>`;
+            }).join('') || `<div class="py-10 text-center text-zinc-400">无匹配试题</div>`}
+          </div>
+          <div class="flex justify-between items-center pt-1">
+            <span class="text-zinc-400">当前卷面已选 <strong class="font-mono text-zinc-900 dark:text-white">${editingPaper.items.length}</strong> 题</span>
+            <button onclick="closeModal()" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">完成选入</button>
+          </div>
+        </div>
+      `, 'max-w-3xl');
+    }
+
+    function pickQuestionToPaper(qId) {
+      if (editingPaper.items.some(it => it.questionId === qId)) {
+        editingPaper.items = editingPaper.items.filter(it => it.questionId !== qId);
+      } else {
+        const q = getQuestionById(qId);
+        editingPaper.items.push({
+          questionId: qId,
+          section: pickerState.section || SEC_DEFAULTS[q.type] || '试题',
+          score: q.type === 'short' ? 12 : 5,
+          blankLines: q.type === 'short' ? 5 : 0
+        });
+      }
+      renderPaperBuilderStudio(document.getElementById('content-area'));
+      renderPaperBankPickerModal();
+    }
+
+    function swapBuilderQuestion(flatIdx) {
+      const it = editingPaper.items[flatIdx];
+      const curQ = resolvePaperQuestion(it, flatIdx);
+      if (!curQ) return;
+      const used = new Set(editingPaper.items.map(x => x.questionId).filter(Boolean));
+      const candidates = db.questions.filter(q => !used.has(q.id) && q.type === curQ.type);
+      if (!candidates.length) return toast('题库中暂无可替换的同题型试题', true);
+      const next = candidates[Math.floor(Math.random() * candidates.length)];
+      editingPaper.items[flatIdx] = { ...it, questionId: next.id, inline: undefined };
+      renderPaperBuilderStudio(document.getElementById('content-area'));
+      toast('已替换为同题型新题');
+    }
+
+    // --- On-Paper Inline Edit / New Question Modal (支持仅改本卷 vs 同步回题库！) ---
+    function openPaperItemEditor(flatIdx, targetSection) {
+      if (flatIdx !== null && flatIdx !== undefined) {
+        const it = editingPaper.items[flatIdx];
+        const q = resolvePaperQuestion(it, flatIdx);
+        modalQDraft = {
+          flatIdx,
+          questionId: it.questionId || 0,
+          section: it.section,
+          score: it.score,
+          blankLines: it.blankLines || 0,
+          q: JSON.parse(JSON.stringify(q))
+        };
+      } else {
+        modalQDraft = {
+          flatIdx: null,
+          questionId: 0,
+          section: targetSection || '一、单项选择题',
+          score: 5,
+          blankLines: 0,
+          q: { id: 0, type: 'single', content: '', options: ['', '', '', ''], answer: 'A', analysis: '', difficulty: 2, tags: ['自命题'] }
+        };
+      }
+      renderPaperItemEditorModal();
+    }
+
+    function renderPaperItemEditorModal() {
+      const d = modalQDraft, q = d.q;
+      const isEdit = d.flatIdx !== null;
+      const ansSet = new Set(String(q.answer || '').toUpperCase().split(',').map(x=>x.trim()).filter(Boolean));
+
+      openModal(isEdit ? '卷面直接修改试题' : '在卷面上现场新写一题', `
+        <div class="space-y-3.5 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div><label class="block mb-1 text-zinc-500">题型</label><select onchange="changeModalQType(this.value)" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2 py-1.5">${Object.entries(TYPE_LABELS).map(([k,v])=>`<option value="${k}" ${q.type===k?'selected':''}>${v}</option>`).join('')}</select></div>
+            <div class="sm:col-span-2"><label class="block mb-1 text-zinc-500">所属大题</label><input value="${escapeHtml(d.section)}" oninput="modalQDraft.section=this.value" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
+            <div><label class="block mb-1 text-zinc-500">本题分值</label><input type="number" step="0.5" value="${d.score}" oninput="modalQDraft.score=Number(this.value||0)" class="w-full font-mono rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-zinc-500">题干（支持 $...$ 公式）</span>
+              ${q.type==='fill' ? `<button type="button" onclick="modalQDraft.q.content+=' ____ '; renderPaperItemEditorModal()" class="px-1.5 py-0.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[10px]">+ 插入空位</button>` : ''}
+            </div>
+            <textarea rows="3" oninput="modalQDraft.q.content=this.value" placeholder="输入题干..." class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-2.5 text-[13px] focus:outline-none">${escapeHtml(q.content)}</textarea>
+          </div>
+
+          ${(q.type==='single'||q.type==='multiple') ? `
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-zinc-500"><span>选项（点左侧字母设为答案）</span><button type="button" onclick="modalQDraft.q.options.push(''); renderPaperItemEditorModal()" class="underline">+ 添加选项</button></div>
+              ${(q.options||[]).map((opt, idx) => {
+                const code = String.fromCharCode(65+idx), isA = ansSet.has(code);
+                return `<div class="flex items-center gap-1.5"><button type="button" onclick="toggleModalQOptAns('${code}')" class="w-6 h-6 shrink-0 rounded border font-mono ${isA?'bg-emerald-600 text-white border-emerald-600':'border-line-light dark:border-line-dark text-zinc-500'}">${code}</button><input value="${escapeHtml(opt)}" oninput="modalQDraft.q.options[${idx}]=this.value" class="flex-1 px-2 py-1 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark" /></div>`;
+              }).join('')}
+            </div>
+          ` : `
+            <div><label class="block mb-1 text-zinc-500">标准答案</label><input value="${escapeHtml(q.answer)}" oninput="modalQDraft.q.answer=this.value" placeholder="${q.type==='fill'?'多空用 ； 分隔':''}" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
+          `}
+
+          <div><label class="block mb-1 text-zinc-500">解析（可选）</label><textarea rows="2" oninput="modalQDraft.q.analysis=this.value" class="w-full rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark p-2 focus:outline-none">${escapeHtml(q.analysis||'')}</textarea></div>
+
+          <div class="pt-3 border-t border-line-light dark:border-line-dark flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-zinc-400">${isEdit ? '可选择仅改当前卷面，或同步覆盖题库原题' : '可选择仅留在本卷，或同时沉淀进题库'}</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button>
+              <button type="button" onclick="commitPaperItemModal(false)" class="px-3 py-1.5 rounded border border-zinc-900 dark:border-zinc-200 font-medium">${isEdit ? '仅修改本卷' : '仅加入本卷（不入库）'}</button>
+              <button type="button" onclick="commitPaperItemModal(true)" class="px-3.5 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">${isEdit ? '同步更新回题库' : '保存并同步入题库'}</button>
+            </div>
+          </div>
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    function changeModalQType(t) {
+      const q = modalQDraft.q;
+      q.type = t;
+      if (t === 'single' || t === 'multiple') { if (!q.options || q.options.length < 2) q.options = ['','','','']; q.answer = 'A'; modalQDraft.blankLines = 0; }
+      else if (t === 'true_false') { q.options = ['正确','错误']; q.answer = '正确'; modalQDraft.blankLines = 0; }
+      else { q.options = []; q.answer = ''; modalQDraft.blankLines = t === 'short' ? 5 : 0; }
+      if (modalQDraft.flatIdx === null) modalQDraft.section = SEC_DEFAULTS[t] || modalQDraft.section;
+      renderPaperItemEditorModal();
+    }
+
+    function toggleModalQOptAns(code) {
+      const q = modalQDraft.q;
+      if (q.type === 'single') q.answer = code;
+      else {
+        const s = new Set(String(q.answer||'').split(',').map(x=>x.trim()).filter(Boolean));
+        if (s.has(code)) s.delete(code); else s.add(code);
+        q.answer = Array.from(s).sort().join(',');
+      }
+      renderPaperItemEditorModal();
+    }
+
+    async function commitPaperItemModal(syncToBank) {
+      const d = modalQDraft, q = d.q;
+      if (!q.content.trim()) return toast('请填写题干', true);
+      const cleanQ = {
+        ...q,
+        content: q.content.trim(),
+        options: (q.type==='single'||q.type==='multiple'||q.type==='true_false') ? (q.options||[]).map(s=>s.trim()).filter(Boolean) : [],
+        answer: (q.answer || '').trim(),
+        analysis: (q.analysis || '').trim(),
+        difficulty: q.difficulty || 2,
+        tags: q.tags && q.tags.length ? q.tags : ['自命题']
+      };
+
+      let newItem;
+      if (syncToBank) {
+        if (d.questionId > 0) {
+          const updated = await api(`/api/questions/${d.questionId}`, { method: 'PUT', body: JSON.stringify(cleanQ) });
+          const i = db.questions.findIndex(x => x.id === updated.id); if (i >= 0) db.questions[i] = updated;
+          newItem = { questionId: updated.id, section: d.section, score: d.score, blankLines: d.blankLines };
+          toast('已同步更新回题库');
+        } else {
+          const created = await api('/api/questions', { method: 'POST', body: JSON.stringify(cleanQ) });
+          db.questions.unshift(created);
+          newItem = { questionId: created.id, section: d.section, score: d.score, blankLines: d.blankLines };
+          toast('已保存并同步入题库');
+        }
+        syncBadges();
+      } else {
+        // Paper-only or paper-local override — NEVER touches the Question Bank!
+        newItem = { questionId: d.questionId || 0, section: d.section, score: d.score, blankLines: d.blankLines, inline: cleanQ };
+        toast(d.flatIdx !== null ? '已仅修改当前试卷（未改动题库）' : '已仅加入当前试卷（未入题库）');
+      }
+
+      if (d.flatIdx !== null) editingPaper.items[d.flatIdx] = newItem;
+      else editingPaper.items.push(newItem);
+
+      closeModal();
+      renderPaperBuilderStudio(document.getElementById('content-area'));
+    }
     function dropBuilderItem(t) { if (dragSrcIdx===null||dragSrcIdx===t) return; const [m]=editingPaper.items.splice(dragSrcIdx,1); editingPaper.items.splice(t,0,m); dragSrcIdx=null; renderPaperBuilderStudio(document.getElementById('content-area')); }
-    function sortBuilderByType() { editingPaper.items.sort((a,b)=>(TYPE_ORDER[getQuestionById(a.questionId)?.type]||9)-(TYPE_ORDER[getQuestionById(b.questionId)?.type]||9)); editingPaper.items.forEach(it=>{const q=getQuestionById(it.questionId); if(q) it.section=SEC_DEFAULTS[q.type]||it.section;}); renderPaperBuilderStudio(document.getElementById('content-area')); toast('已按题型归类'); }
+    function sortBuilderByType() { editingPaper.items.sort((a,b)=>(TYPE_ORDER[resolvePaperQuestion(a)?.type]||9)-(TYPE_ORDER[resolvePaperQuestion(b)?.type]||9)); editingPaper.items.forEach((it,idx)=>{const q=resolvePaperQuestion(it,idx); if(q) it.section=SEC_DEFAULTS[q.type]||it.section;}); renderPaperBuilderStudio(document.getElementById('content-area')); toast('已按题型归类'); }
     function toggleBuilderItem(qId) { if (editingPaper.items.some(it=>it.questionId===qId)) editingPaper.items=editingPaper.items.filter(it=>it.questionId!==qId); else { const q=getQuestionById(qId); editingPaper.items.push({questionId:qId, section:SEC_DEFAULTS[q.type]||'试题', score:q.type==='short'?20:10, blankLines:q.type==='short'?5:0}); } renderPaperBuilderStudio(document.getElementById('content-area')); }
     function moveBuilderItem(i,d) { const t=i+d; if(t<0||t>=editingPaper.items.length) return; const a=editingPaper.items; [a[i],a[t]]=[a[t],a[i]]; renderPaperBuilderStudio(document.getElementById('content-area')); }
-    function randomPickToBuilder() { const avail=db.questions.filter(q=>!editingPaper.items.some(it=>it.questionId===q.id)); if(!avail.length) return toast('题库题目已全部加入'); avail.sort(()=>Math.random()-0.5).slice(0,2).forEach(q=>toggleBuilderItem(q.id)); }
+    function randomPickToBuilder(n = 2) { const avail=db.questions.filter(q=>!editingPaper.items.some(it=>it.questionId===q.id)); if(!avail.length) return toast('题库题目已全部加入'); avail.sort(()=>Math.random()-0.5).slice(0,n).forEach(q=>toggleBuilderItem(q.id)); }
     async function saveEditingPaper(goPrint) {
       if (!editingPaper.title.trim()) return toast('请填写试卷标题', true);
       let saved;
@@ -1508,8 +1717,8 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       const scoreTableHtml = (l.showScoreTable && !isTeacher) ? `<div class="flex justify-center my-3.5"><table class="border-collapse border border-zinc-800 text-[11.5px] text-center font-serif"><tr><th class="border border-zinc-800 px-3 py-1 font-normal">题号</th>${secList.map(s=>`<th class="border border-zinc-800 px-3 py-1 font-normal">${s.name.split('、')[0]}</th>`).join('')}<th class="border border-zinc-800 px-3.5 py-1 font-normal">总分</th><th class="border border-zinc-800 px-3.5 py-1 font-normal">核分人</th></tr><tr><td class="border border-zinc-800 px-3 py-2">得分</td>${secList.map(()=>`<td class="border border-zinc-800 px-4 py-2"></td>`).join('')}<td class="border border-zinc-800 px-4 py-2"></td><td class="border border-zinc-800 px-4 py-2"></td></tr></table></div>` : '';
       const noticeHtml = (l.showNotice && !isTeacher) ? `<div class="font-serif text-[11px] text-zinc-700 leading-relaxed mb-3.5 px-3 py-2 border border-zinc-300"><strong>注意事项：</strong>1. 答题前请将密封线内学校、班级、姓名、考号填写清楚。2. 请用黑色签字笔作答，字迹工整、卷面整洁。3. 本卷满分 ${grandTotal} 分，考试时间 ${paper.duration} 分钟。</div>` : '';
       let qNum = 1;
-      const bodyHtml = secList.map(sec => `<div class="mb-4"><h3 class="font-bold text-[13.5px] mb-2 pb-1 border-b border-zinc-400" style="break-after:avoid;">${sec.name}（共 ${sec.total} 分）</h3>${sec.items.map(it => {
-        const q = getQuestionById(it.questionId); if (!q) return '';
+      const bodyHtml = secList.map(sec => `<div class="mb-4"><h3 class="font-bold text-[13.5px] mb-2 pb-1 border-b border-zinc-400" style="break-after:avoid;">${sec.name}（共 ${sec.total} 分）</h3>${sec.items.map((it, idx) => {
+        const q = resolvePaperQuestion(it, idx); if (!q) return '';
         const n = qNum++;
         const opts = (q.options||[]).length ? (q.type==='true_false' ? `<div class="mt-1 pl-4 text-[0.94em] flex gap-6">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>` : `<div class="mt-1 pl-4 grid grid-cols-2 gap-x-6 gap-y-0.5 text-[0.94em]">${q.options.map((o,i)=>`<div><strong>${String.fromCharCode(65+i)}.</strong> ${formatMath(o)}</div>`).join('')}</div>`) : '';
         let blanks = '';
@@ -1639,7 +1848,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
     }
 
     function renderSingleQuestionGradeCard(cur, it, idx) {
-      const q = getQuestionById(it.questionId);
+      const q = resolvePaperQuestion(it, idx);
       if (!q) return '';
       const k = String(q.id);
       const stuAns = cur.answers[k] || '';
@@ -1729,7 +1938,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       const cur = list[curIdx], paper = cur ? db.papers.find(p => p.id === cur.paperId) : null;
       const items = paper ? paper.items : [];
 
-      const visibleEntries = items.map((it, idx) => ({ it, idx, q: getQuestionById(it.questionId) })).filter(({ it, idx, q }) => {
+      const visibleEntries = items.map((it, idx) => ({ it, idx, q: resolvePaperQuestion(it, idx) })).filter(({ it, idx, q }) => {
         if (!q) return false;
         if (gradingFocusQIdx >= 0) return idx === gradingFocusQIdx;
         if (gradingQFilter === 'objective') return q.type !== 'short';
@@ -1775,7 +1984,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                   <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" onclick="gradingFocusQIdx=-1; renderGradingWorkspace(document.getElementById('grading-sub-content'))" class="px-2 py-1 rounded text-[11px] border ${gradingFocusQIdx===-1?'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-transparent':'border-line-light dark:border-line-dark text-zinc-500'}">全卷</button>
                     ${items.map((it, idx) => {
-                      const q = getQuestionById(it.questionId);
+                      const q = resolvePaperQuestion(it, idx);
                       const sc = q ? getEffectiveItemScore(cur, q, it) : 0;
                       const active = gradingFocusQIdx === idx;
                       const dot = sc === null ? 'bg-amber-400' : sc >= Number(it.score) ? 'bg-emerald-500' : sc === 0 ? 'bg-seal' : 'bg-amber-500';
@@ -1831,8 +2040,8 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       // Recompute objectiveScore cleanly from all non-short items (auto or overridden)
       let objTotal = 0;
       let allSubjGraded = true;
-      paper.items.forEach(it => {
-        const q = getQuestionById(it.questionId); if (!q) return;
+      paper.items.forEach((it, idx) => {
+        const q = resolvePaperQuestion(it, idx); if (!q) return;
         const k = String(q.id);
         if (q.type === 'short') {
           if (subjectiveScores[k] === undefined) allSubjGraded = false;

@@ -56,10 +56,28 @@ type PaperLayout struct {
 }
 
 type PaperItem struct {
-	QuestionID int64   `json:"questionId"`
-	Section    string  `json:"section"`
-	Score      float64 `json:"score"`
-	BlankLines int     `json:"blankLines"`
+	QuestionID int64     `json:"questionId"`
+	Section    string    `json:"section"`
+	Score      float64   `json:"score"`
+	BlankLines int       `json:"blankLines"`
+	Inline     *Question `json:"inline,omitempty"` // Paper-local override or paper-only question
+}
+
+// ResolveQuestion returns the effective Question for a PaperItem (local Inline takes precedence over bank).
+func ResolveQuestion(it PaperItem, qMap map[int64]Question, fallbackIdx int) (Question, bool) {
+	if it.Inline != nil {
+		q := *it.Inline
+		if q.ID == 0 {
+			if it.QuestionID != 0 {
+				q.ID = it.QuestionID
+			} else {
+				q.ID = -int64(fallbackIdx + 1)
+			}
+		}
+		return q, true
+	}
+	q, ok := qMap[it.QuestionID]
+	return q, ok
 }
 
 type Paper struct {

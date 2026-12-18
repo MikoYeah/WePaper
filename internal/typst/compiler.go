@@ -173,8 +173,8 @@ func (c *Compiler) GenerateSource(paper model.Paper, qMap map[int64]model.Questi
 	qNum := 1
 	for _, sec := range sections {
 		fmt.Fprintf(&b, "#v(6pt)\n#block(breakable: false)[#text(size: 11pt, weight: \"bold\")[%s（共 %g 分）]]\n#v(3pt)\n", escapeTypst(sec.Name), sec.Total)
-		for _, it := range sec.Items {
-			q, ok := qMap[it.QuestionID]
+		for idx, it := range sec.Items {
+			q, ok := model.ResolveQuestion(it, qMap, idx)
 			if !ok {
 				continue
 			}
