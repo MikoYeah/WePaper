@@ -87,10 +87,14 @@
     .as-corner-tr { top: 14px; right: 14px; }
     .as-corner-bl { bottom: 14px; left: 14px; }
     .as-corner-br { bottom: 14px; right: 14px; }
-    .as-box { border: 1.5px solid #111111; padding: 8px 10px; margin-bottom: 10px; background: #FFFFFF; }
-    .as-box-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #111111; display: flex; justify-content: space-between; align-items: center; }
-    .as-omr-wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; }
-    .as-omr-group { border: 1px solid #CBD5E1; padding: 5px 6px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+    .as-box { border: 1.5px solid #111111; padding: 7px 10px; margin-bottom: 7px; background: #FFFFFF; flex: 0 0 auto; }
+    .as-box-flex { display: flex; flex-direction: column; }
+    .as-col { display: flex; flex-direction: column; height: 100%; }
+    .as-col-warn { font-size: 10px; color: #334155; text-align: center; font-family: sans-serif; line-height: 1.4; padding: 2px 0 5px; flex: 0 0 auto; letter-spacing: 0.03em; }
+    .as-col-warn-bottom { padding: 4px 0 0; margin-top: auto; }
+    .as-box-title { font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #111111; display: flex; justify-content: space-between; align-items: center; }
+    .as-omr-wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
+    .as-omr-group { padding: 3px 4px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
     .as-omr-row { display: flex; align-items: center; gap: 4px; line-height: 1.65; }
     .as-omr-num { width: 20px; text-align: right; color: #111111; font-weight: 600; margin-right: 2px; }
     .as-bubble { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 12px; border: 1px solid #111111; font-size: 9px; line-height: 1; color: #111111; }
@@ -1259,7 +1263,8 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       const sheetH = Math.round(fmt.heightMm * 3.7795);
       const colsPerSheet = fmt.cols;
       const colW = Math.floor((sheetW - padLeft - padPx - (colsPerSheet === 2 ? 64 : 0)) / colsPerSheet);
-      const usableH = sheetH - padPx * 2 - (l.showFooter ? 30 : 0);
+      const warnReserve = (isAnswerSheet && answerSheetCfg.showBorderWarn) ? 42 : 0;
+      const usableH = sheetH - padPx * 2 - (l.showFooter ? 30 : 0) - warnReserve;
 
       // Measure each block's exact rendered height (flow-root preserves vertical margins accurately)
       let meas = document.getElementById('wepaper-measurer');
@@ -1300,11 +1305,18 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       const docLabel = isAnswerSheet ? '答题卡' : '试题';
 
       const sheets = [];
+      const renderCol = (itemsArr, isFirstPage) => {
+        if (!isAnswerSheet) return `<div class="paper-col">${itemsArr.join('')}</div>`;
+        if (!itemsArr.length) return `<div class="paper-col as-col"></div>`;
+        const topW = (answerSheetCfg.showBorderWarn && !isFirstPage) ? `<div class="as-col-warn">请在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效</div>` : '';
+        const botW = answerSheetCfg.showBorderWarn ? `<div class="as-col-warn as-col-warn-bottom">请在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效</div>` : '';
+        return `<div class="paper-col as-col">${topW}${itemsArr.join('')}${botW}</div>`;
+      };
       for (let s = 0; s < pages.length; s += colsPerSheet) {
         const p1 = s + 1, p2 = s + 2;
         const colsHtml = colsPerSheet === 2
-          ? `<div class="paper-cols-2"><div class="paper-col">${pages[s].join('')}</div><div class="paper-col">${(pages[s+1]||[]).join('')}</div></div>`
-          : `<div class="paper-cols-1"><div class="paper-col">${pages[s].join('')}</div></div>`;
+          ? `<div class="paper-cols-2">${renderCol(pages[s], s === 0)}${renderCol(pages[s+1]||[], false)}</div>`
+          : `<div class="paper-cols-1">${renderCol(pages[s], s === 0)}</div>`;
         const footerHtml = l.showFooter ? (colsPerSheet === 2
           ? `<div class="pt-3 grid grid-cols-2 gap-16 text-center text-[11px] font-serif text-zinc-600 shrink-0"><div>${escapeHtml(paper.title)}${docLabel}第 ${p1} 页（共 ${totalPages} 页）</div><div>${escapeHtml(paper.title)}${docLabel}第 ${p2} 页（共 ${totalPages} 页）</div></div>`
           : `<div class="pt-3 text-center text-[11px] font-serif text-zinc-600 shrink-0">${escapeHtml(paper.title)}${docLabel}第 ${p1} 页（共 ${totalPages} 页）</div>`) : '';
@@ -1441,7 +1453,6 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
 
       // Group consecutive fill questions into clean boxes, and render each short question in its own black box
       let i = 0;
-      const warnHtml = cfg.showBorderWarn ? `<div class="as-warn">请在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效</div>` : '';
       while (i < nonObj.length) {
         if (nonObj[i].q.type === 'fill') {
           const fillGroup = [];
@@ -1460,7 +1471,6 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
               <div class="as-box">
                 <div class="as-box-title"><span>${escapeHtml(secName || '填空题')}</span></div>
                 <div style="padding-top:4px">${rowsHtml}</div>
-                ${warnHtml}
               </div>`
           });
         } else {
@@ -1483,10 +1493,9 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
               }
               blocks.push({
                 html: `
-                  <div class="as-box" style="margin-bottom:${isLast ? 10 : 6}px">
-                    ${isFirst ? `<div class="as-box-title"><span>${n}. 作文（${it.score} 分 · 标准方格稿纸 ${totalChars} 字）</span><span style="font-size:10px;font-weight:400;color:#52525B">题目自拟</span></div>` : `<div style="font-size:10px;color:#64748B;margin-bottom:4px;font-family:sans-serif">（续第 ${n} 题作文）</div>`}
+                  <div class="as-box" style="margin-bottom:${isLast ? 7 : 4}px">
+                    ${isFirst ? `<div class="as-box-title"><span>${n}. 作文（标准方格稿纸 ${totalChars} 字）</span><span style="font-size:10px;font-weight:400;color:#52525B">题目自拟</span></div>` : `<div style="font-size:10px;color:#64748B;margin-bottom:4px;font-family:sans-serif">（续第 ${n} 题作文）</div>`}
                     <div class="as-essay-grid">${rowsHtml}</div>
-                    ${isLast ? warnHtml : ''}
                   </div>`
               });
             }
@@ -1497,20 +1506,24 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
             blocks.push({
               html: `
                 <div class="as-box">
-                  <div class="as-box-title"><span>${n}. 书面表达（${it.score} 分）</span><span style="font-size:10px;font-weight:400;color:#52525B">共 ${lineCount} 行</span></div>
+                  <div class="as-box-title"><span>${n}. 书面表达</span><span style="font-size:10px;font-weight:400;color:#52525B">共 ${lineCount} 行</span></div>
                   <div style="padding:2px 4px 6px">${linesHtml}</div>
-                  ${warnHtml}
                 </div>`
             });
           } else {
-            // Standard Blank Black-Bordered Subjective Box (Math / Physics / Chemistry / Bio / History / Geo / Politics)
-            const h = Math.max(120, (it.blankLines || 6) * 32);
+            // Standard Blank Black-Bordered Subjective Box — stretches proportionally to fill column height!
+            const weight = Math.max(4, Math.min(12, Math.round((it.blankLines || 5) + (it.score || 10) / 8)));
+            const baseH = Math.max(118, Math.min(260, (it.blankLines || 5) * 28 + Math.round((it.score || 10) * 2.2)));
+            const subMatches = (q.content || '').match(/[（(][1-4][）)]/g);
+            const subLabels = subMatches ? Array.from(new Set(subMatches)).slice(0, 4) : [];
+            const innerBody = subLabels.length >= 2
+              ? `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:4px 0 8px">${subLabels.map(lb => `<div style="font-size:11.5px;color:#334155">${lb}</div>`).join('')}</div>`
+              : `<div style="flex:1"></div>`;
             blocks.push({
               html: `
-                <div class="as-box">
-                  <div class="as-box-title"><span>${n}. （${it.score} 分）</span></div>
-                  <div style="height:${h}px"></div>
-                  ${warnHtml}
+                <div class="as-box as-box-flex" style="min-height:${baseH}px;flex:${weight} 1 ${baseH}px;max-height:${Math.round(baseH * 1.58)}px">
+                  <div class="as-box-title"><span>${n}.</span></div>
+                  ${innerBody}
                 </div>`
             });
           }
