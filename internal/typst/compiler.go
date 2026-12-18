@@ -198,13 +198,15 @@ func (c *Compiler) GenerateSource(paper model.Paper, qMap map[int64]model.Questi
 				}
 			}
 
-			if !isTeacher && it.BlankLines > 0 {
+			if !isTeacher && it.BlankLines > 0 && l.AnswerStyle != "none" && l.AnswerStyle != "" {
 				if l.AnswerStyle == "blank" {
 					fmt.Fprintf(&b, "  #v(%dmm)\n", it.BlankLines*8)
-				} else {
+				} else if l.AnswerStyle == "lines" {
 					for k := 0; k < it.BlankLines; k++ {
 						b.WriteString("  #v(14pt)\n  #line(length: 100%, stroke: 0.4pt + luma(180))\n")
 					}
+				} else {
+					fmt.Fprintf(&b, "  #v(%dmm)\n", it.BlankLines*8)
 				}
 			}
 

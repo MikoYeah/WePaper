@@ -51,7 +51,7 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 			Duration: duration,
 			Layout: model.PaperLayout{
 				PageSize: pageSize, Mode: "student", ShowSeal: true, ShowScoreTable: true, ShowFooter: true, ShowNotice: true,
-				SecretMark: "绝密★启用前", FontSize: "13px", LineHeight: "1.75", MarginMm: 18, AnswerStyle: "lines",
+				SecretMark: "绝密★启用前", FontSize: "13px", LineHeight: "1.75", MarginMm: 18, AnswerStyle: "none",
 			},
 			Items: items,
 		}
