@@ -177,16 +177,16 @@
   <div id="main-shell" class="hidden flex min-h-screen">
     <aside id="sidebar" class="w-56 shrink-0 bg-[#F3F2EE] dark:bg-[#11151E] border-r border-line-light dark:border-line-dark flex flex-col fixed inset-y-0 left-0 z-30 transition-transform duration-150 lg:translate-x-0 -translate-x-full">
       <div class="h-12 px-3.5 border-b border-line-light dark:border-line-dark flex items-center justify-between">
-        <button onclick="navigate('dashboard')" class="flex items-center gap-2 text-left group">
-          <div class="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center relative overflow-hidden">
+        <button onclick="navigate('dashboard')" class="flex items-center gap-2 text-left group min-w-0">
+          <div id="sidebar-brand-icon" class="w-6 h-6 shrink-0 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center relative overflow-hidden">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <path d="M5 4h10l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>
               <path d="M8 10h8M8 14h6"/>
             </svg>
             <span class="absolute top-0 right-0 w-1.5 h-1.5 bg-seal"></span>
           </div>
-          <span class="font-semibold tracking-tight text-sm">WePaper</span>
-          <span class="text-[10px] font-mono text-zinc-400">1.0</span>
+          <span id="sidebar-brand-title" class="font-semibold tracking-tight text-sm truncate">WePaper</span>
+          <span class="text-[10px] font-mono text-zinc-400 shrink-0">1.0</span>
         </button>
         <button onclick="openCommandPalette()" title="快捷指令 (⌘K)" class="px-1.5 py-0.5 rounded border border-line-light dark:border-line-dark bg-white/80 dark:bg-[#1A202C] text-[10px] font-mono text-zinc-500 dark:text-zinc-400">⌘K</button>
       </div>
@@ -393,7 +393,20 @@
       const orgEl = document.getElementById('sidebar-org-name');
       if (orgEl) {
         const u = db.currentUser;
-        orgEl.textContent = u ? `${u.n || u.u} · ${u.r === 'admin' ? '管理员' : u.r === 'grader' ? '阅卷员' : '教师'}` : (db.settings.orgName || '教研组');
+        orgEl.textContent = u ? `${u.n || u.u} · ${u.r === 'admin' ? '管理员' : u.r === 'grader' ? '阅卷员' : '教师'}` : (db.settings.schoolShortName || db.settings.orgName || '教研组');
+      }
+      const brandIcon = document.getElementById('sidebar-brand-icon');
+      const brandTitle = document.getElementById('sidebar-brand-title');
+      if (brandIcon) {
+        if (db.settings.schoolLogo) {
+          brandIcon.innerHTML = `<img src="${escapeHtml(db.settings.schoolLogo)}" alt="校徽" class="w-full h-full object-cover bg-white"/>`;
+        } else {
+          brandIcon.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 4h10l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 14h6"/></svg><span class="absolute top-0 right-0 w-1.5 h-1.5 bg-seal"></span>`;
+        }
+      }
+      if (brandTitle) {
+        brandTitle.textContent = db.settings.schoolShortName || 'WePaper';
+        brandTitle.title = db.settings.orgName || 'WePaper';
       }
     }
 
@@ -3262,10 +3275,17 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
     }
 
     // --- Module 7: Rich Multi-Tab Settings Center ---
+    const SCHOOL_STAGE_OPTIONS = ['小学', '初中', '高中', '中职/技校', '高校/本科', '教培/机构'];
+    let settingsCampusesDraft = null;
+
     function renderSettingsView(area) {
       const s = db.settings;
+      if (settingsTab === 'org' && !Array.isArray(settingsCampusesDraft)) {
+        settingsCampusesDraft = Array.isArray(s.campuses) ? [...s.campuses] : [];
+      }
+      const stages = Array.isArray(s.schoolStages) ? s.schoolStages : [];
       const tabs = [
-        ['org', '机构与卷头'],
+        ['org', '学校与卷头'],
         ['print', '印刷与排版'],
         ['exam', '考务与监考'],
         ['ai', 'AI 识题 / OCR'],
@@ -3276,20 +3296,78 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start max-w-4xl">
           <div class="md:col-span-3 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-1.5 space-y-0.5 text-xs">
             ${tabs.map(([k, lbl]) => `
-              <button onclick="settingsTab='${k}'; renderSettingsView(document.getElementById('content-area'))" class="w-full text-left px-3 py-2 rounded-md font-medium ${settingsTab===k ? 'bg-muted-light dark:bg-muted-dark text-zinc-950 dark:text-white' : 'text-zinc-500 hover:bg-muted-light/50 dark:hover:bg-muted-dark/40'}">${lbl}</button>
+              <button onclick="settingsTab='${k}'; settingsCampusesDraft=null; renderSettingsView(document.getElementById('content-area'))" class="w-full text-left px-3 py-2 rounded-md font-medium ${settingsTab===k ? 'bg-muted-light dark:bg-muted-dark text-zinc-950 dark:text-white' : 'text-zinc-500 hover:bg-muted-light/50 dark:hover:bg-muted-dark/40'}">${lbl}</button>
             `).join('')}
           </div>
 
           <div class="md:col-span-9 space-y-4 text-xs">
             ${settingsTab === 'org' ? `
-              <form onsubmit="saveSettingsPartial(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-4">
-                <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">机构印记与卷头默认配置</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div><label class="block mb-1 text-zinc-500">学校 / 教研机构名称</label><input name="orgName" value="${escapeHtml(s.orgName||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
-                  <div><label class="block mb-1 text-zinc-500">默认卷头密级标</label><select name="defaultSecret" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"><option value="" ${!s.defaultSecret?'selected':''}>无</option><option value="绝密★启用前" ${s.defaultSecret==='绝密★启用前'?'selected':''}>绝密★启用前</option><option value="内部资料·注意保存" ${s.defaultSecret==='内部资料·注意保存'?'selected':''}>内部资料·注意保存</option></select></div>
+              <form onsubmit="saveSettingsPartial(event)" class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-5 space-y-5">
+                <div>
+                  <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">学校基础信息</div>
+                  <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-4">
+                    <div id="school-logo-preview" class="w-14 h-14 shrink-0 rounded-lg border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark flex items-center justify-center overflow-hidden">
+                      ${s.schoolLogo
+                        ? `<img src="${escapeHtml(s.schoolLogo)}" alt="校徽" class="w-full h-full object-contain bg-white"/>`
+                        : `<svg class="w-6 h-6 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3L2 8l10 5 10-5-10-5z"/><path d="M6 10.5v5.5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/></svg>`}
+                    </div>
+                    <div class="flex-1 min-w-0 space-y-1.5">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <label class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark hover:border-zinc-900 dark:hover:border-zinc-300 cursor-pointer font-medium">
+                          上传校徽 Logo
+                          <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" onchange="uploadSchoolLogo(this)"/>
+                        </label>
+                        <button type="button" onclick="clearSchoolLogo()" class="px-2.5 py-1.5 rounded-md text-zinc-500 hover:text-seal border border-transparent hover:border-line-light dark:hover:border-line-dark">清除</button>
+                      </div>
+                      <input type="hidden" id="school-logo-input" name="schoolLogo" value="${escapeHtml(s.schoolLogo||'')}"/>
+                      <div class="text-[11px] text-zinc-400">建议上传正方形透明背景 PNG / SVG 校徽，将用于后台左上角与考生端入场页展示。</div>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-4">
+                    <div>
+                      <label class="block mb-1 text-zinc-500">学校全称</label>
+                      <input name="orgName" value="${escapeHtml(s.orgName||'')}" placeholder="例如：河南省实验中学" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/>
+                    </div>
+                    <div>
+                      <label class="block mb-1 text-zinc-500">学校简称</label>
+                      <input name="schoolShortName" value="${escapeHtml(s.schoolShortName||'')}" placeholder="例如：省实验（用于侧边栏等紧凑展示）" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/>
+                    </div>
+                  </div>
+
+                  <div class="mt-4">
+                    <label class="block mb-1.5 text-zinc-500">办学学段（可多选）</label>
+                    <div class="flex flex-wrap gap-2">
+                      ${SCHOOL_STAGE_OPTIONS.map(st => `
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark cursor-pointer select-none hover:border-zinc-400">
+                          <input type="checkbox" name="schoolStages" value="${st}" ${stages.includes(st)?'checked':''} class="accent-zinc-900 dark:accent-zinc-100"/>
+                          <span>${st}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div class="mt-4">
+                    <label class="block mb-1.5 text-zinc-500">校区列表</label>
+                    <div id="settings-campuses-chips" class="flex flex-wrap gap-1.5 mb-2 min-h-[26px]">
+                      ${renderCampusChipsHtml(settingsCampusesDraft)}
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <input id="settings-campus-input" type="text" placeholder="输入校区名称（如：本部校区、东校区），回车或点击添加" onkeydown="if(event.key==='Enter'){event.preventDefault();addSettingsCampus();}" class="flex-1 rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"/>
+                      <button type="button" onclick="addSettingsCampus()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark hover:border-zinc-900 dark:hover:border-zinc-300 font-medium shrink-0">+ 添加校区</button>
+                    </div>
+                  </div>
                 </div>
-                <div><label class="block mb-1 text-zinc-500">默认试卷页眉（副标题）</label><input name="defaultHeader" value="${escapeHtml(s.defaultHeader||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
-                <div><label class="block mb-1 text-zinc-500">默认试卷页脚</label><input name="defaultFooter" value="${escapeHtml(s.defaultFooter||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+
+                <div class="pt-2 space-y-3.5">
+                  <div class="font-semibold text-sm pb-2 border-b border-line-light dark:border-line-dark">试卷卷头默认配置</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div><label class="block mb-1 text-zinc-500">默认卷头密级标</label><select name="defaultSecret" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"><option value="" ${!s.defaultSecret?'selected':''}>无</option><option value="绝密★启用前" ${s.defaultSecret==='绝密★启用前'?'selected':''}>绝密★启用前</option><option value="内部资料·注意保存" ${s.defaultSecret==='内部资料·注意保存'?'selected':''}>内部资料·注意保存</option></select></div>
+                    <div><label class="block mb-1 text-zinc-500">默认试卷页脚</label><input name="defaultFooter" value="${escapeHtml(s.defaultFooter||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                  </div>
+                  <div><label class="block mb-1 text-zinc-500">默认试卷页眉（副标题）</label><input name="defaultHeader" value="${escapeHtml(s.defaultHeader||'')}" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-2"/></div>
+                </div>
+
                 <div class="flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">保存配置</button></div>
               </form>
             ` : settingsTab === 'print' ? `
@@ -3390,17 +3468,79 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       loadBackupSnapshots();
     }
 
+    function renderCampusChipsHtml(list) {
+      if (!list || !list.length) return `<span class="text-[11px] text-zinc-400">暂未添加校区（单校区可留空或添加一个主校区）</span>`;
+      return list.map((c, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted-light dark:bg-muted-dark border border-line-light dark:border-line-dark text-xs">
+          <span>${escapeHtml(c)}</span>
+          <button type="button" onclick="removeSettingsCampus(${idx})" class="text-zinc-400 hover:text-seal leading-none" title="移除">×</button>
+        </span>
+      `).join('');
+    }
+
+    function addSettingsCampus() {
+      const inp = document.getElementById('settings-campus-input');
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (!val) return;
+      if (!Array.isArray(settingsCampusesDraft)) settingsCampusesDraft = [];
+      if (settingsCampusesDraft.includes(val)) { toast('该校区已存在', true); inp.select(); return; }
+      settingsCampusesDraft.push(val);
+      inp.value = '';
+      const wrap = document.getElementById('settings-campuses-chips');
+      if (wrap) wrap.innerHTML = renderCampusChipsHtml(settingsCampusesDraft);
+    }
+
+    function removeSettingsCampus(idx) {
+      if (!Array.isArray(settingsCampusesDraft)) return;
+      settingsCampusesDraft.splice(idx, 1);
+      const wrap = document.getElementById('settings-campuses-chips');
+      if (wrap) wrap.innerHTML = renderCampusChipsHtml(settingsCampusesDraft);
+    }
+
+    async function uploadSchoolLogo(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      try {
+        const res = await uploadMediaFile(file);
+        const url = res.url || '';
+        if (!url) throw new Error('未返回文件地址');
+        const hidden = document.getElementById('school-logo-input');
+        const preview = document.getElementById('school-logo-preview');
+        if (hidden) hidden.value = url;
+        if (preview) preview.innerHTML = `<img src="${escapeHtml(url)}" alt="校徽" class="w-full h-full object-contain bg-white"/>`;
+        toast('校徽已上传，点击「保存配置」生效');
+      } catch (err) {
+        toast('校徽上传失败：' + err.message, true);
+      } finally {
+        input.value = '';
+      }
+    }
+
+    function clearSchoolLogo() {
+      const hidden = document.getElementById('school-logo-input');
+      const preview = document.getElementById('school-logo-preview');
+      if (hidden) hidden.value = '';
+      if (preview) preview.innerHTML = `<svg class="w-6 h-6 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3L2 8l10 5 10-5-10-5z"/><path d="M6 10.5v5.5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/></svg>`;
+    }
+
     async function saveSettingsPartial(e) {
       e.preventDefault();
       const fd = new FormData(e.target);
       const next = { ...db.settings };
       for (const [k, v] of fd.entries()) {
+        if (k === 'schoolStages') continue;
         if (k === 'defaultMarginMm' || k === 'defaultDuration' || k === 'switchAlertLimit') next[k] = Number(v);
         else if (k === 'showScoreAfter') next[k] = true;
         else next[k] = String(v).trim();
       }
+      if (settingsTab === 'org') {
+        next.schoolStages = fd.getAll('schoolStages').map(v => String(v).trim()).filter(Boolean);
+        next.campuses = Array.isArray(settingsCampusesDraft) ? [...settingsCampusesDraft] : [];
+      }
       if (settingsTab === 'exam' && !fd.has('showScoreAfter')) next.showScoreAfter = false;
       db.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(next) });
+      settingsCampusesDraft = Array.isArray(db.settings.campuses) ? [...db.settings.campuses] : [];
       syncBadges(); toast('已保存设置');
     }
     async function resetAllData() {
@@ -3411,15 +3551,25 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
 
     // --- Module 8: Organization, Roster, Classrooms & Multi-Role Staff RBAC (教务与人员) ---
     let orgTab = 'roster'; // roster | classrooms | users
+    let selectedCampus = 'all';
     let selectedGrade = 'all';
     let selectedClassId = null;
 
     function renderOrgView(area) {
+      const configuredCampuses = Array.isArray(db.settings.campuses) ? db.settings.campuses : [];
       const allClasses = db.classes || [];
-      const grades = Array.from(new Set(allClasses.map(c => c.grade).filter(Boolean)));
-      const classes = selectedGrade === 'all' ? allClasses : allClasses.filter(c => c.grade === selectedGrade);
+      const allClassrooms = db.classrooms || [];
+      const campusSet = Array.from(new Set([
+        ...configuredCampuses,
+        ...allClasses.map(c => c.campus).filter(Boolean),
+        ...allClassrooms.map(r => r.campus).filter(Boolean)
+      ]));
+      const classesByCampus = selectedCampus === 'all' ? allClasses : allClasses.filter(c => c.campus === selectedCampus);
+      const grades = Array.from(new Set(classesByCampus.map(c => c.grade).filter(Boolean)));
+      if (selectedGrade !== 'all' && !grades.includes(selectedGrade)) selectedGrade = 'all';
+      const classes = selectedGrade === 'all' ? classesByCampus : classesByCampus.filter(c => c.grade === selectedGrade);
       const students = db.students || [];
-      const classrooms = db.classrooms || [];
+      const classrooms = selectedCampus === 'all' ? allClassrooms : allClassrooms.filter(r => r.campus === selectedCampus);
       const users = db.users || [];
       const isAdmin = !db.currentUser || db.currentUser.r === 'admin';
       if ((!selectedClassId || !classes.some(c => c.id === selectedClassId)) && classes[0]) selectedClassId = classes[0].id;
@@ -3442,10 +3592,19 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           </div>
 
           ${orgTab === 'roster' ? `
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-zinc-400 mr-1">年级筛选：</span>
-              <button onclick="selectedGrade='all'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedGrade==='all'?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">全部年级</button>
-              ${grades.map(g => `<button onclick="selectedGrade='${escapeHtml(g)}'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedGrade===g?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">${escapeHtml(g)}</button>`).join('')}
+            <div class="space-y-2">
+              ${campusSet.length ? `
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-zinc-400 mr-1">校区筛选：</span>
+                  <button onclick="selectedCampus='all'; selectedGrade='all'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedCampus==='all'?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">全部校区</button>
+                  ${campusSet.map(cp => `<button onclick="selectedCampus='${escapeHtml(cp)}'; selectedGrade='all'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedCampus===cp?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">${escapeHtml(cp)}</button>`).join('')}
+                </div>
+              ` : ''}
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-zinc-400 mr-1">院系/年级：</span>
+                <button onclick="selectedGrade='all'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedGrade==='all'?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">全部</button>
+                ${grades.map(g => `<button onclick="selectedGrade='${escapeHtml(g)}'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedGrade===g?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">${escapeHtml(g)}</button>`).join('')}
+              </div>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div class="lg:col-span-4 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
@@ -3453,7 +3612,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                 ${classes.map(c => {
                   const cnt = students.filter(s => s.classId === c.id).length;
                   const act = c.id === selectedClassId;
-                  return `<div onclick="selectedClassId=${c.id}; renderOrgView(document.getElementById('content-area'))" class="px-3.5 py-3 flex items-center justify-between cursor-pointer ${act?'bg-muted-light dark:bg-muted-dark font-medium':'hover:bg-muted-light/40 dark:hover:bg-muted-dark/30'}"><div><div>${escapeHtml(c.name)}</div><div class="text-[11px] text-zinc-400 font-normal">${escapeHtml(c.grade||'未设年级')} · 班主任 ${escapeHtml(c.headTeacher||'未设')}</div></div><div class="flex items-center gap-2"><span class="font-mono text-zinc-500">${cnt} 人</span><button onclick="event.stopPropagation(); deleteClass(${c.id})" class="text-zinc-400 hover:text-seal">✕</button></div></div>`;
+                  return `<div onclick="selectedClassId=${c.id}; renderOrgView(document.getElementById('content-area'))" class="px-3.5 py-3 flex items-center justify-between gap-2 cursor-pointer ${act?'bg-muted-light dark:bg-muted-dark font-medium':'hover:bg-muted-light/40 dark:hover:bg-muted-dark/30'}"><div class="min-w-0"><div class="truncate">${escapeHtml(c.name)}</div><div class="text-[11px] text-zinc-400 font-normal truncate">${c.campus ? `<span class="text-zinc-500 dark:text-zinc-300">${escapeHtml(c.campus)}</span> · ` : ''}${escapeHtml(c.grade||'未设年级')} · 负责人 ${escapeHtml(c.headTeacher||'未设')}</div></div><div class="flex items-center gap-2 shrink-0"><span class="font-mono text-zinc-500">${cnt} 人</span><button onclick="event.stopPropagation(); deleteClass(${c.id})" class="text-zinc-400 hover:text-seal">✕</button></div></div>`;
                 }).join('') || `<div class="p-6 text-center text-zinc-400">暂无班级</div>`}
               </div>
               <div class="lg:col-span-8 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
@@ -3479,21 +3638,29 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
               </div>
             </div>
           ` : orgTab === 'classrooms' ? `
+            ${campusSet.length ? `
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-zinc-400 mr-1">校区筛选：</span>
+                <button onclick="selectedCampus='all'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedCampus==='all'?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">全部校区</button>
+                ${campusSet.map(cp => `<button onclick="selectedCampus='${escapeHtml(cp)}'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedCampus===cp?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">${escapeHtml(cp)}</button>`).join('')}
+              </div>
+            ` : ''}
             <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
               <table class="w-full text-left">
                 <thead class="border-b border-line-light dark:border-line-dark text-zinc-500 bg-bg-light/60 dark:bg-bg-dark/40">
-                  <tr><th class="px-4 py-2.5 font-medium">考场教室名称</th><th class="px-4 py-2.5 font-medium">教学楼 / 位置</th><th class="px-4 py-2.5 font-medium">总座位数</th><th class="px-4 py-2.5 font-medium">每行座位数</th><th class="px-4 py-2.5 font-medium text-right">操作</th></tr>
+                  <tr><th class="px-4 py-2.5 font-medium">考场教室名称</th><th class="px-4 py-2.5 font-medium">所属校区</th><th class="px-4 py-2.5 font-medium">教学楼 / 位置</th><th class="px-4 py-2.5 font-medium">总座位数</th><th class="px-4 py-2.5 font-medium">每行座位数</th><th class="px-4 py-2.5 font-medium text-right">操作</th></tr>
                 </thead>
                 <tbody class="divide-y divide-line-light dark:divide-line-dark">
                   ${classrooms.map(r => `
                     <tr>
                       <td class="px-4 py-3 font-medium">${escapeHtml(r.name)}</td>
+                      <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-muted-light dark:bg-muted-dark text-zinc-600 dark:text-zinc-300">${escapeHtml(r.campus||'未分配')}</span></td>
                       <td class="px-4 py-3 text-zinc-500">${escapeHtml(r.building||'—')}</td>
                       <td class="px-4 py-3 font-mono">${r.capacity} 座</td>
                       <td class="px-4 py-3 font-mono">${r.seatsPerRow} 列</td>
                       <td class="px-4 py-3 text-right"><button onclick="deleteClassroom(${r.id})" class="text-zinc-400 hover:text-seal">删除</button></td>
                     </tr>
-                  `).join('') || `<tr><td colspan="5" class="py-10 text-center text-zinc-400">暂无考场教室，请点击右上角「+ 新建考场教室」</td></tr>`}
+                  `).join('') || `<tr><td colspan="6" class="py-10 text-center text-zinc-400">暂无考场教室，请点击右上角「+ 新建考场教室」</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -3522,13 +3689,22 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       `;
     }
 
+    function campusSelectHtml(defaultVal = '') {
+      const campuses = Array.isArray(db.settings.campuses) ? db.settings.campuses : [];
+      if (!campuses.length) {
+        return `<input name="campus" value="${escapeHtml(defaultVal)}" placeholder="如：主校区（可在「设置 → 学校与卷头」预设校区列表）" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/>`;
+      }
+      return `<select name="campus" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"><option value="">未指定校区</option>${campuses.map(cp => `<option value="${escapeHtml(cp)}" ${cp===defaultVal?'selected':''}>${escapeHtml(cp)}</option>`).join('')}</select>`;
+    }
+
     function openCreateClassroomModal() {
-      openModal('新建考场教室', `<form onsubmit="submitCreateClassroom(event)" class="space-y-3 text-xs"><div><label class="block mb-1 text-zinc-500">教室名称</label><input name="name" required placeholder="如：302 标准考场 / 机房 B" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">所属楼栋 / 位置</label><input name="building" placeholder="如：一号教学楼三层" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">总座位数</label><input name="capacity" type="number" min="6" max="120" value="30" class="w-full font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">每行座位数</label><input name="seatsPerRow" type="number" min="4" max="12" value="6" class="w-full font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">创建教室</button></div></form>`, 'max-w-md');
+      const defCampus = selectedCampus !== 'all' ? selectedCampus : (db.settings.campuses?.[0] || '');
+      openModal('新建考场教室', `<form onsubmit="submitCreateClassroom(event)" class="space-y-3 text-xs"><div><label class="block mb-1 text-zinc-500">教室名称</label><input name="name" required placeholder="如：中楼 305 标准考场 / 北核 204 机房" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">所属校区</label>${campusSelectHtml(defCampus)}</div><div><label class="block mb-1 text-zinc-500">所属楼栋 / 位置</label><input name="building" placeholder="如：中心教学楼三层" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">总座位数</label><input name="capacity" type="number" min="6" max="120" value="30" class="w-full font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">每行座位数</label><input name="seatsPerRow" type="number" min="4" max="12" value="6" class="w-full font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">创建教室</button></div></form>`, 'max-w-md');
     }
     async function submitCreateClassroom(e) {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const created = await api('/api/classrooms', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), building: fd.get('building'), capacity: Number(fd.get('capacity')||30), seatsPerRow: Number(fd.get('seatsPerRow')||6) }) });
+      const created = await api('/api/classrooms', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), campus: fd.get('campus') || '', building: fd.get('building'), capacity: Number(fd.get('capacity')||30), seatsPerRow: Number(fd.get('seatsPerRow')||6) }) });
       db.classrooms = db.classrooms || []; db.classrooms.push(created); closeModal(); renderOrgView(document.getElementById('content-area')); toast('已创建考场教室');
     }
     async function deleteClassroom(id) {
@@ -3546,7 +3722,8 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
     }
 
     function openCreateClassModal() {
-      openModal('新建班级', `<form onsubmit="submitCreateClass(event)" class="space-y-3 text-xs"><div><label class="block mb-1 text-zinc-500">班级名称</label><input name="name" required placeholder="如：高三（3）班" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">年级/科类</label><input name="grade" placeholder="如：2017届理科" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">班主任</label><input name="headTeacher" placeholder="教师姓名" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">创建班级</button></div></form>`, 'max-w-md');
+      const defCampus = selectedCampus !== 'all' ? selectedCampus : (db.settings.campuses?.[0] || '');
+      openModal('新建行政班', `<form onsubmit="submitCreateClass(event)" class="space-y-3 text-xs"><div><label class="block mb-1 text-zinc-500">班级名称</label><input name="name" required placeholder="如：计算机科学与技术 2403 班" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">所属校区</label>${campusSelectHtml(defCampus)}</div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">院系 / 年级</label><input name="grade" placeholder="如：2024级 · 计算机学院" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">班主任 / 辅导员</label><input name="headTeacher" placeholder="教师姓名" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">创建班级</button></div></form>`, 'max-w-md');
     }
     async function submitCreateClass(e) {
       e.preventDefault();

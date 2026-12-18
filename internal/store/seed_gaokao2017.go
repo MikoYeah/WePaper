@@ -2,18 +2,49 @@ package store
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/MikoYeah/WePaper/internal/model"
 )
 
+const defaultSchoolCrestSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs><linearGradient id="crestBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1E3A5F"/><stop offset="100%" stop-color="#132540"/></linearGradient></defs>
+  <circle cx="64" cy="64" r="60" fill="url(#crestBg)"/>
+  <circle cx="64" cy="64" r="54" fill="none" stroke="#E8DEC8" stroke-width="1.8" stroke-opacity="0.9"/>
+  <circle cx="64" cy="64" r="40" fill="none" stroke="#E8DEC8" stroke-width="1" stroke-dasharray="2.5 2.5" stroke-opacity="0.55"/>
+  <circle cx="64" cy="17" r="2.2" fill="#D9A84E"/><circle cx="22" cy="64" r="1.8" fill="#D9A84E"/><circle cx="106" cy="64" r="1.8" fill="#D9A84E"/>
+  <g fill="none" stroke="#F8F5EE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 50 L64 36 L88 50 Z" fill="#D9A84E" fill-opacity="0.18" stroke="#E8DEC8"/>
+    <line x1="47" y1="53" x2="47" y2="70"/><line x1="58" y1="53" x2="58" y2="70"/><line x1="70" y1="53" x2="70" y2="70"/><line x1="81" y1="53" x2="81" y2="70"/>
+    <path d="M38 74 Q51 70 64 76 Q77 70 90 74 L90 84 Q77 80 64 86 Q51 80 38 84 Z" fill="#F8F5EE" fill-opacity="0.12"/>
+    <line x1="64" y1="76" x2="64" y2="86"/>
+  </g>
+  <text x="64" y="102" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="11" font-weight="700" letter-spacing="2.2" fill="#E8DEC8">ZYU · 1956</text>
+</svg>`
+
+func ensureDefaultSchoolCrest() {
+	p := filepath.Join("./data/media", "school_crest.svg")
+	if _, err := os.Stat(p); err == nil {
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(p), 0o755)
+	_ = os.WriteFile(p, []byte(defaultSchoolCrestSVG), 0o644)
+}
+
 // insertSeedData populates a realistic full-subject 2017 Henan Gaokao (National Volume I)
 // dataset covering Chinese, Science Math, English, Science Comprehensive, and Arts Comprehensive.
 func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
+	ensureDefaultSchoolCrest()
 	defaultSettings := model.Settings{
-		OrgName:          "河南省普通高考模拟教研中心",
-		DefaultHeader:    "2017年普通高等学校招生全国统一考试（全国Ⅰ卷 · 河南）",
-		DefaultFooter:    "机密试卷 · 教研室统一印制",
+		OrgName:          "中原大学",
+		SchoolShortName:  "中原大学",
+		SchoolLogo:       "/media/school_crest.svg",
+		SchoolStages:     []string{"高校/本科"},
+		Campuses:         []string{"主校区（科学大道）", "南校区（大学路）", "东校区（郑东新区）"},
+		DefaultHeader:    "中原大学 2026-2027 学年第一学期期末考试试卷",
+		DefaultFooter:    "中原大学教务处印制 · 严禁携带试卷离场",
 		DefaultPageSize:  "8K",
 		DefaultSecret:    "绝密★启用前",
 		DefaultMarginMm:  18,
@@ -119,11 +150,12 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	}
 
 	// 4. 理科综合能力测试（35题 · 满分 300 分 · 150 分钟）
-	if _, _, err := buildPaper(
+	sciPaper, _, err := buildPaper(
 		"理科综合能力测试",
 		"河南省 2017 年普通高等学校招生全国统一考试",
 		"locked", 150, "8K", "可能用到的相对原子质量：H 1  C 12  N 14  O 16  S 32  Cl 35.5  K 39  Ti 48  Fe 56  I 127", gaokao2017ScienceSpecs(),
-	); err != nil {
+	)
+	if err != nil {
 		return err
 	}
 
@@ -137,36 +169,70 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	}
 
 	// =========================================================================
-	// Default Exam Session bound to 2017 Henan Gaokao Science Math
+	// Default Exam Sessions bound to University Classes & Standard Classrooms
 	// =========================================================================
+	var classID1, classID3, roomID1, roomID3 int64
+	if classes, err := s.ListClasses(ctx); err == nil {
+		if len(classes) > 0 {
+			classID1 = classes[0].ID
+		}
+		if len(classes) > 2 {
+			classID3 = classes[2].ID
+		}
+	}
+	if rooms, err := s.ListClassrooms(ctx); err == nil {
+		if len(rooms) > 0 {
+			roomID1 = rooms[0].ID
+		}
+		if len(rooms) > 2 {
+			roomID3 = rooms[2].ID
+		}
+	}
+
 	sess := model.ExamSession{
-		PaperID:    mathPaper.ID,
-		Title:      "2017年河南高考理科数学全真模拟考场",
-		AccessCode: "HN2017",
-		Duration:   120,
-		Status:     "active",
-		Proctor:    model.ProctorConfig{Fullscreen: true, DetectSwitch: true, DisableCopy: true},
+		PaperID:     mathPaper.ID,
+		ClassID:     classID3,
+		ClassroomID: roomID1,
+		Title:       "中原大学 2026-2027 第一学期 · 数学基础能力水平测试（A卷）",
+		AccessCode:  "ZYU2026",
+		Duration:    120,
+		Status:      "active",
+		Proctor:     model.ProctorConfig{Fullscreen: true, DetectSwitch: true, DisableCopy: true, SingleDevice: true},
 	}
 	if err := s.CreateSession(ctx, &sess); err != nil {
 		return err
 	}
 
-	// Seed 2 realistic candidate attempts on the Math paper
+	sessSci := model.ExamSession{
+		PaperID:     sciPaper.ID,
+		ClassID:     classID1,
+		ClassroomID: roomID3,
+		Title:       "中原大学 2026-2027 第一学期 · 理工综合素养机考场次",
+		AccessCode:  "LZ2017",
+		Duration:    150,
+		Status:      "active",
+		Proctor:     model.ProctorConfig{Fullscreen: false, DetectSwitch: true, DisableCopy: true, SingleDevice: true},
+	}
+	if err := s.CreateSession(ctx, &sessSci); err != nil {
+		return err
+	}
+
+	// Seed realistic university student attempts on the Math session
 	now := time.Now().UTC()
 	subAt := now.Add(-1 * time.Hour)
 	a1 := model.Attempt{
-		Token: "seed-hn-001", SessionID: sess.ID, PaperID: mathPaper.ID, StudentName: "林致远", StudentNo: "174101001",
+		Token: "seed-zyu-001", SessionID: sess.ID, PaperID: mathPaper.ID, StudentName: "顾承泽", StudentNo: "202302010101",
 		Status: "submitted", StartedAt: subAt.Add(-105 * time.Minute), DeadlineAt: subAt.Add(15 * time.Minute), SubmittedAt: &subAt,
 		Answers: map[string]string{
 			"1": "A", "2": "B", "3": "B", "4": "C", "5": "D", "6": "C", "7": "B", "8": "D", "9": "A", "10": "D", "11": "A", "12": "B",
 			"13": "2√3", "14": "-5", "15": "2√3/3", "16": "3；40",
 			"17": "（1）由面积公式化简得 sinB·sinC = 2/3；（2）求得 cosA = 1/2，A = 60°，余弦定理得 b+c = √33，周长为 3+√33。",
 		},
-		ObjectiveScore: 80, OverrideScores: map[string]float64{}, SubjectiveScores: map[string]float64{}, SubjectiveComments: map[string]string{},
-		SwitchCount: 0, ProctorEvents: []model.ProctorEvent{}, GradingStatus: "pending",
+		ObjectiveScore: 80, OverrideScores: map[string]float64{}, SubjectiveScores: map[string]float64{"17": 12}, SubjectiveComments: map[string]string{"17": "步骤严谨，推导完整。"},
+		SwitchCount: 0, ProctorEvents: []model.ProctorEvent{}, GradingStatus: "graded",
 	}
 	a2 := model.Attempt{
-		Token: "seed-hn-002", SessionID: sess.ID, PaperID: mathPaper.ID, StudentName: "陈思琪", StudentNo: "174101002",
+		Token: "seed-zyu-002", SessionID: sess.ID, PaperID: mathPaper.ID, StudentName: "苏清禾", StudentNo: "202302010102",
 		Status: "submitted", StartedAt: subAt.Add(-98 * time.Minute), DeadlineAt: subAt.Add(22 * time.Minute), SubmittedAt: &subAt,
 		Answers: map[string]string{
 			"1": "A", "2": "D", "3": "B", "4": "C", "5": "C", "6": "C", "7": "B", "8": "D", "9": "B", "10": "D", "11": "B", "12": "B",
@@ -176,6 +242,17 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 		ObjectiveScore: 52.5, OverrideScores: map[string]float64{}, SubjectiveScores: map[string]float64{}, SubjectiveComments: map[string]string{},
 		SwitchCount: 2, ProctorEvents: []model.ProctorEvent{{Type: "tab_switch", Timestamp: subAt.Add(-30 * time.Minute)}}, GradingStatus: "pending",
 	}
+	a3 := model.Attempt{
+		Token: "seed-zyu-003", SessionID: sess.ID, PaperID: mathPaper.ID, StudentName: "叶知秋", StudentNo: "202302010103",
+		Status: "submitted", StartedAt: subAt.Add(-112 * time.Minute), DeadlineAt: subAt.Add(8 * time.Minute), SubmittedAt: &subAt,
+		Answers: map[string]string{
+			"1": "A", "2": "B", "3": "B", "4": "C", "5": "D", "6": "C", "7": "B", "8": "D", "9": "A", "10": "D", "11": "A", "12": "B",
+			"13": "2√3", "14": "-5", "15": "2√3/3", "16": "3；40",
+			"17": "（1）利用正弦定理与面积公式得 sinBsinC=2/3；（2）余弦定理联立得 b+c=√33，故周长为 3+√33。",
+		},
+		ObjectiveScore: 75, OverrideScores: map[string]float64{}, SubjectiveScores: map[string]float64{}, SubjectiveComments: map[string]string{},
+		SwitchCount: 0, ProctorEvents: []model.ProctorEvent{}, GradingStatus: "pending",
+	}
 	_ = mathQs
 	if err := s.CreateAttempt(ctx, &a1); err != nil {
 		return err
@@ -183,5 +260,5 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 	if err := s.CreateAttempt(ctx, &a2); err != nil {
 		return err
 	}
-	return nil
+	return s.CreateAttempt(ctx, &a3)
 }

@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS classes (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name TEXT NOT NULL UNIQUE,
 	grade TEXT NOT NULL DEFAULT '',
+	campus TEXT NOT NULL DEFAULT '',
 	head_teacher TEXT NOT NULL DEFAULT '',
 	created_at DATETIME NOT NULL
 );
@@ -161,6 +162,7 @@ CREATE TABLE IF NOT EXISTS students (
 CREATE TABLE IF NOT EXISTS classrooms (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name TEXT NOT NULL UNIQUE,
+	campus TEXT NOT NULL DEFAULT '',
 	building TEXT NOT NULL DEFAULT '',
 	capacity INTEGER NOT NULL DEFAULT 36,
 	seats_per_row INTEGER NOT NULL DEFAULT 6,
@@ -187,6 +189,8 @@ CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE exam_sessions ADD COLUMN class_id INTEGER NOT NULL DEFAULT 0`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE exam_sessions ADD COLUMN classroom_id INTEGER NOT NULL DEFAULT 0`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE exam_sessions ADD COLUMN broadcast_msg TEXT NOT NULL DEFAULT ''`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE classes ADD COLUMN campus TEXT NOT NULL DEFAULT ''`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE classrooms ADD COLUMN campus TEXT NOT NULL DEFAULT ''`)
 	return nil
 }
 
@@ -208,6 +212,10 @@ func (s *SQLiteStore) ResetToSeed(ctx context.Context) error {
 		`DELETE FROM exam_sessions`,
 		`DELETE FROM papers`,
 		`DELETE FROM questions`,
+		`DELETE FROM students`,
+		`DELETE FROM classes`,
+		`DELETE FROM classrooms`,
+		`DELETE FROM users`,
 		`DELETE FROM settings`,
 		`DELETE FROM sqlite_sequence`,
 	}
@@ -215,6 +223,9 @@ func (s *SQLiteStore) ResetToSeed(ctx context.Context) error {
 		if _, err := s.db.ExecContext(ctx, st); err != nil {
 			return err
 		}
+	}
+	if err := s.seedOrgIfEmpty(ctx); err != nil {
+		return err
 	}
 	return s.insertSeedData(ctx)
 }

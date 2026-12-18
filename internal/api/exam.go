@@ -44,8 +44,10 @@ func (s *Server) handleExamInfo(w http.ResponseWriter, r *http.Request) {
 		"status":        sess.Status,
 		"proctor":       sess.Proctor,
 		"questionCount": len(paper.Items),
-		"totalScore":    totalScore,
-		"orgName":       settings.OrgName,
+		"totalScore":      totalScore,
+		"orgName":         settings.OrgName,
+		"schoolShortName": settings.SchoolShortName,
+		"schoolLogo":      settings.SchoolLogo,
 	})
 }
 

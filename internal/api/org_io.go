@@ -66,9 +66,9 @@ func (s *Server) handleExportClassroomsCSV(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Disposition", `attachment; filename="wepaper_classrooms.csv"`)
 	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"教室名称", "所属楼栋", "总座位数", "每行座位数"})
+	_ = cw.Write([]string{"教室名称", "所属校区", "所属楼栋", "总座位数", "每行座位数"})
 	for _, cr := range list {
-		_ = cw.Write([]string{cr.Name, cr.Building, strconv.Itoa(cr.Capacity), strconv.Itoa(cr.SeatsPerRow)})
+		_ = cw.Write([]string{cr.Name, cr.Campus, cr.Building, strconv.Itoa(cr.Capacity), strconv.Itoa(cr.SeatsPerRow)})
 	}
 	cw.Flush()
 }
@@ -87,10 +87,10 @@ func (s *Server) handleExportStudentsCSV(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Content-Disposition", `attachment; filename="wepaper_students.csv"`)
 	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"准考证号/学号", "姓名", "性别", "年级", "班级"})
+	_ = cw.Write([]string{"准考证号/学号", "姓名", "性别", "所属校区", "院系/年级", "班级"})
 	for _, st := range list {
 		c := cMap[st.ClassID]
-		_ = cw.Write([]string{st.StudentNo, st.Name, st.Gender, c.Grade, c.Name})
+		_ = cw.Write([]string{st.StudentNo, st.Name, st.Gender, c.Campus, c.Grade, c.Name})
 	}
 	cw.Flush()
 }

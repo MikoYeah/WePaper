@@ -51,9 +51,12 @@
   <!-- Entry View -->
   <div id="entry-view" class="min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white border border-[#E5E4DF] rounded-lg p-6 space-y-5 shadow-xs">
-      <div class="flex items-center justify-between pb-3 border-b border-[#E5E4DF]">
-        <div class="font-semibold text-sm">WePaper 在线考场</div>
-        <span id="entry-org" class="text-xs text-zinc-400"></span>
+      <div class="flex items-center justify-between gap-3 pb-3 border-b border-[#E5E4DF]">
+        <div class="flex items-center gap-2 min-w-0">
+          <img id="entry-logo" class="hidden w-6 h-6 rounded object-contain bg-white border border-[#E5E4DF] shrink-0" alt="校徽" />
+          <div class="font-semibold text-sm truncate">WePaper 在线考场</div>
+        </div>
+        <span id="entry-org" class="text-xs text-zinc-400 truncate"></span>
       </div>
 
       <div id="entry-info" class="hidden p-3.5 rounded-md bg-[#F8F8F6] border border-[#E5E4DF] space-y-1">
@@ -241,6 +244,11 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || '访问码无效');
         document.getElementById('entry-org').textContent = data.orgName || '';
+        const logoEl = document.getElementById('entry-logo');
+        if (logoEl) {
+          if (data.schoolLogo) { logoEl.src = data.schoolLogo; logoEl.classList.remove('hidden'); }
+          else logoEl.classList.add('hidden');
+        }
         document.getElementById('entry-title').textContent = data.title;
         document.getElementById('entry-meta').textContent = `${data.questionCount} 题 · 满分 ${data.totalScore} 分 · ${data.duration} 分钟`;
         document.getElementById('entry-info').classList.remove('hidden');

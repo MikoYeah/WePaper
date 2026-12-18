@@ -3,8 +3,12 @@ package model
 import "time"
 
 type Settings struct {
-	OrgName          string `json:"orgName"`
-	DefaultHeader    string `json:"defaultHeader"`
+	OrgName          string   `json:"orgName"`
+	SchoolShortName  string   `json:"schoolShortName,omitempty"`
+	SchoolLogo       string   `json:"schoolLogo,omitempty"`
+	SchoolStages     []string `json:"schoolStages,omitempty"` // 小学 | 初中 | 高中 | 中职 | 高校 | 机构
+	Campuses         []string `json:"campuses,omitempty"`
+	DefaultHeader    string   `json:"defaultHeader"`
 	DefaultFooter    string `json:"defaultFooter"`
 	DefaultPageSize  string `json:"defaultPageSize"`
 	DefaultSecret    string `json:"defaultSecret"`
@@ -171,6 +175,7 @@ type ClassGroup struct {
 	ID          int64     `json:"id"`
 	Name        string    `json:"name"`
 	Grade       string    `json:"grade"`
+	Campus      string    `json:"campus,omitempty"`
 	HeadTeacher string    `json:"headTeacher"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
@@ -178,6 +183,7 @@ type ClassGroup struct {
 type Classroom struct {
 	ID          int64     `json:"id"`
 	Name        string    `json:"name"`
+	Campus      string    `json:"campus,omitempty"`
 	Building    string    `json:"building"`
 	Capacity    int       `json:"capacity"`
 	SeatsPerRow int       `json:"seatsPerRow"`
