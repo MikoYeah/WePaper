@@ -39,6 +39,21 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 
+	// Daily automated SQLite hot-backup goroutine (retains last 7 snapshots in ./data/backups/)
+	go func() {
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			_ = os.MkdirAll("./data/backups", 0o755)
+			dst := "./data/backups/wepaper_" + time.Now().Format("20060102_150405") + ".db"
+			if err := st.BackupToFile(context.Background(), dst); err != nil {
+				log.Printf("auto backup failed: %v", err)
+			} else {
+				log.Printf("auto backup created: %s", dst)
+			}
+		}
+	}()
+
 	go func() {
 		log.Printf("WePaper listening on %s (db=%s, typst=%v)", cfg.Addr, cfg.DBDSN, compiler.Available())
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {

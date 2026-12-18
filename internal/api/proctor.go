@@ -24,6 +24,11 @@ func (s *Server) handleExamHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = s.store.TouchAttemptHeartbeat(r.Context(), token)
+	sess, _ := s.store.GetSession(r.Context(), att.SessionID)
+	broadcastMsg := ""
+	if sess != nil {
+		broadcastMsg = sess.BroadcastMsg
+	}
 	rem := int(time.Until(att.DeadlineAt).Seconds())
 	if rem < 0 {
 		rem = 0
@@ -35,6 +40,7 @@ func (s *Server) handleExamHeartbeat(w http.ResponseWriter, r *http.Request) {
 		"objectiveScore": att.ObjectiveScore,
 		"remainingSec":   rem,
 		"warningMsg":     att.WarningMsg,
+		"broadcastMsg":   broadcastMsg,
 	})
 }
 
@@ -128,16 +134,32 @@ func (s *Server) handleSessionMonitor(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	absent := make([]model.Student, 0)
+	if sess.ClassID > 0 {
+		seenNo := map[string]bool{}
+		for _, s := range seats {
+			seenNo[s.StudentNo] = true
+		}
+		roster, _ := s.store.ListStudents(ctx, sess.ClassID)
+		for _, st := range roster {
+			if !seenNo[st.StudentNo] {
+				absent = append(absent, st)
+			}
+		}
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"session":       sess,
-		"paperTitle":    paper.Title,
-		"questionCount": len(paper.Items),
+		"session":        sess,
+		"paperTitle":     paper.Title,
+		"questionCount":  len(paper.Items),
+		"absentStudents": absent,
 		"stats": map[string]int{
 			"total":      len(seats),
 			"inProgress": inProgressN,
 			"online":     onlineN,
 			"submitted":  submittedN,
 			"alerts":     alertN,
+			"absent":     len(absent),
 		},
 		"seats": seats,
 	})

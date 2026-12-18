@@ -112,14 +112,17 @@ type ProctorConfig struct {
 }
 
 type ExamSession struct {
-	ID         int64         `json:"id"`
-	PaperID    int64         `json:"paperId"`
-	Title      string        `json:"title"`
-	AccessCode string        `json:"accessCode"`
-	Duration   int           `json:"duration"` // minutes
-	Status     string        `json:"status"`   // active | closed
-	Proctor    ProctorConfig `json:"proctor"`
-	CreatedAt  time.Time     `json:"createdAt"`
+	ID           int64         `json:"id"`
+	PaperID      int64         `json:"paperId"`
+	ClassID      int64         `json:"classId,omitempty"`
+	ClassroomID  int64         `json:"classroomId,omitempty"`
+	Title        string        `json:"title"`
+	AccessCode   string        `json:"accessCode"`
+	Duration     int           `json:"duration"` // minutes
+	Status       string        `json:"status"`   // active | closed
+	Proctor      ProctorConfig `json:"proctor"`
+	BroadcastMsg string        `json:"broadcastMsg,omitempty"`
+	CreatedAt    time.Time     `json:"createdAt"`
 }
 
 type ProctorEvent struct {
@@ -169,6 +172,15 @@ type ClassGroup struct {
 	Name        string    `json:"name"`
 	Grade       string    `json:"grade"`
 	HeadTeacher string    `json:"headTeacher"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
+
+type Classroom struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	Building    string    `json:"building"`
+	Capacity    int       `json:"capacity"`
+	SeatsPerRow int       `json:"seatsPerRow"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
 

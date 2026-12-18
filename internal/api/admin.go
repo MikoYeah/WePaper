@@ -93,6 +93,7 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 	users, _ := s.store.ListUsers(ctx)
 	classes, _ := s.store.ListClasses(ctx)
+	classrooms, _ := s.store.ListClassrooms(ctx)
 	students, _ := s.store.ListStudents(ctx, 0)
 	currentUser, _ := s.auth.ClaimsFromRequest(r)
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -103,6 +104,7 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		"attempts":       attempts,
 		"users":          users,
 		"classes":        classes,
+		"classrooms":     classrooms,
 		"students":       students,
 		"currentUser":    currentUser,
 		"typstAvailable": s.compiler.Available(),

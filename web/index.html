@@ -751,6 +751,7 @@
           <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
             ${filtered.map(q => {
               const inB = questionBasket.has(q.id);
+              const usedIn = db.papers.filter(p => (p.items || []).some(it => it.questionId === q.id));
               return `
                 <div class="p-4 hover:bg-muted-light/30 dark:hover:bg-muted-dark/30 ${inB?'bg-muted-light/55 dark:bg-muted-dark/50':''}">
                   <div class="flex items-start justify-between gap-4">
@@ -761,6 +762,7 @@
                           <span class="font-mono text-zinc-400">#${q.id}</span>
                           <span class="px-1.5 py-px rounded bg-muted-light dark:bg-muted-dark font-medium">${TYPE_SHORT[q.type]}</span>
                           <span class="font-mono text-zinc-400">${'★'.repeat(q.difficulty)}</span>
+                          ${usedIn.length ? `<span title="已用于：${usedIn.map(p=>p.title).join('、')}" class="px-1.5 py-px rounded bg-blue-500/10 text-blue-600 dark:text-blue-400">已用于 ${usedIn.length} 套卷</span>` : `<span class="text-zinc-400">未组卷</span>`}
                           ${(q.tags||[]).map(t=>`<span class="text-zinc-500 dark:text-zinc-400">#${t}</span>`).join('')}
                         </div>
                         <div class="text-[13.5px] leading-relaxed">${formatMath(q.content)}</div>
@@ -2161,37 +2163,129 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       } catch {}
     }
 
+    function buildAnswerKeyHTML(paper) {
+      let items = [...paper.items]; if (abVariant === 'B') items.reverse();
+      const numbered = []; let qn = 1;
+      items.forEach((it, idx) => { const q = resolvePaperQuestion(it, idx); if (q) numbered.push({ n: qn++, it, q }); });
+      const obj = numbered.filter(x => x.q.type === 'single' || x.q.type === 'multiple' || x.q.type === 'true_false');
+      const fills = numbered.filter(x => x.q.type === 'fill');
+      const shorts = numbered.filter(x => x.q.type === 'short');
+      const total = calcPaperTotal(paper);
+      return `
+        <div class="paper-sheet paper-a4 shrink-0 font-serif p-10 text-zinc-900 space-y-5" style="height:auto;min-height:1123px">
+          <div class="text-center border-b-2 border-zinc-900 pb-3">
+            <div class="text-[13px] font-sans font-bold">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div>
+            <h1 class="text-[20px] font-bold tracking-widest mt-1">${escapeHtml(paper.title)} · 参考答案及评分标准${abVariant==='B'?'（B 卷）':''}</h1>
+            <div class="text-[11px] font-sans text-zinc-500 mt-1">满分 ${total} 分 · 共 ${numbered.length} 题 · 供阅卷教师速查使用</div>
+          </div>
+          ${obj.length ? `
+            <div>
+              <div class="font-bold text-[13px] mb-2">一、客观选择题答案速查表（共 ${obj.length} 题，合计 ${obj.reduce((s,x)=>s+Number(x.it.score||0),0)} 分）</div>
+              <table class="w-full border-collapse border border-zinc-800 text-center text-xs font-mono">
+                ${Array.from({ length: Math.ceil(obj.length / 10) }).map((_, r) => {
+                  const slice = obj.slice(r * 10, r * 10 + 10);
+                  return `<tr class="bg-zinc-100"><th class="border border-zinc-800 py-1 px-1.5 font-sans font-semibold w-12">题号</th>${slice.map(x=>`<th class="border border-zinc-800 py-1">${x.n}</th>`).join('')}${Array(10-slice.length).fill('<th class="border border-zinc-800"></th>').join('')}</tr>
+                          <tr><td class="border border-zinc-800 py-1.5 font-sans font-semibold">答案</td>${slice.map(x=>`<td class="border border-zinc-800 py-1.5 font-bold">${escapeHtml(x.q.answer||'—')}</td>`).join('')}${Array(10-slice.length).fill('<td class="border border-zinc-800"></td>').join('')}</tr>`;
+                }).join('')}
+              </table>
+            </div>
+          ` : ''}
+          ${fills.length ? `
+            <div>
+              <div class="font-bold text-[13px] mb-2">二、填空题参考答案（共 ${fills.length} 题，合计 ${fills.reduce((s,x)=>s+Number(x.it.score||0),0)} 分）</div>
+              <div class="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12.5px]">
+                ${fills.map(x => `<div><strong class="font-mono">${x.n}.</strong> ${formatMath(x.q.answer||'—')} <span class="text-[11px] text-zinc-500">（${x.it.score}分）</span></div>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+          ${shorts.length ? `
+            <div>
+              <div class="font-bold text-[13px] mb-2">三、非选择题参考答案及评分细则（共 ${shorts.length} 题，合计 ${shorts.reduce((s,x)=>s+Number(x.it.score||0),0)} 分）</div>
+              <div class="space-y-3 text-[12.5px] leading-relaxed">
+                ${shorts.map(x => `<div class="border-b border-dashed border-zinc-300 pb-2"><div><strong class="font-mono">${x.n}.（${x.it.score} 分）</strong>${formatMath(x.q.answer||'略')}</div>${x.q.analysis?`<div class="text-[11.5px] text-zinc-600 mt-0.5">【评分说明/解析】${formatMath(x.q.analysis)}</div>`:''}</div>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>`;
+    }
+
+    function buildBlueprintHTML(paper) {
+      const total = calcPaperTotal(paper) || 1;
+      const rows = paper.items.map((it, idx) => {
+        const q = resolvePaperQuestion(it, idx) || {};
+        return { n: idx + 1, section: it.section, type: TYPE_LABELS[q.type] || q.type, tags: (q.tags || []).join('、') || '综合', diff: q.difficulty || 2, score: Number(it.score || 0), pct: ((Number(it.score || 0) / total) * 100).toFixed(1) + '%' };
+      });
+      const avgDiff = rows.length ? (rows.reduce((s, r) => s + r.diff, 0) / rows.length).toFixed(2) : '0.00';
+      return `
+        <div class="paper-sheet paper-a4 shrink-0 font-serif p-10 text-zinc-900 space-y-4" style="height:auto;min-height:1123px">
+          <div class="text-center border-b-2 border-zinc-900 pb-3">
+            <div class="text-[13px] font-sans font-bold">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div>
+            <h1 class="text-[20px] font-bold tracking-widest mt-1">${escapeHtml(paper.title)} · 命题双向细目表</h1>
+            <div class="text-[11px] font-sans text-zinc-500 mt-1">总分 ${calcPaperTotal(paper)} 分 · 题量 ${rows.length} 题 · 考试时长 ${paper.duration} 分钟 · 预估均难 ${avgDiff} / 5.0</div>
+          </div>
+          <table class="w-full border-collapse border border-zinc-800 text-xs">
+            <thead class="bg-zinc-100 font-sans">
+              <tr><th class="border border-zinc-800 py-1.5 px-2">题号</th><th class="border border-zinc-800 py-1.5 px-2">所属大题</th><th class="border border-zinc-800 py-1.5 px-2">题型</th><th class="border border-zinc-800 py-1.5 px-2">考查知识点 / 能力维度</th><th class="border border-zinc-800 py-1.5 px-2">难度</th><th class="border border-zinc-800 py-1.5 px-2">分值</th><th class="border border-zinc-800 py-1.5 px-2">占分比</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `<tr><td class="border border-zinc-800 py-1 px-2 text-center font-mono">${r.n}</td><td class="border border-zinc-800 py-1 px-2">${escapeHtml(r.section)}</td><td class="border border-zinc-800 py-1 px-2 text-center">${r.type}</td><td class="border border-zinc-800 py-1 px-2">${escapeHtml(r.tags)}</td><td class="border border-zinc-800 py-1 px-2 text-center font-mono">${r.diff}</td><td class="border border-zinc-800 py-1 px-2 text-center font-mono">${r.score}</td><td class="border border-zinc-800 py-1 px-2 text-center font-mono">${r.pct}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function exportBlueprintCSV(paperId) {
+      const paper = db.papers.find(p => p.id === paperId); if (!paper) return;
+      const total = calcPaperTotal(paper) || 1;
+      const lines = ['\uFEFF题号,所属大题,题型,考查知识点,难度(1-5),分值,占分比'];
+      paper.items.forEach((it, idx) => {
+        const q = resolvePaperQuestion(it, idx) || {};
+        const pct = ((Number(it.score || 0) / total) * 100).toFixed(1) + '%';
+        lines.push([idx + 1, `"${(it.section||'').replace(/"/g,'""')}"`, TYPE_LABELS[q.type]||q.type, `"${(q.tags||[]).join(' / ')}"`, q.difficulty||2, it.score||0, pct].join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${paper.title}_双向细目表.csv`; a.click();
+    }
+
     function renderPrintView(area) {
       const paper = db.papers.find(p => p.id === Number(printPaperId)) || db.papers[0];
       if (!paper) { area.innerHTML = `<div class="p-12 text-center text-xs text-zinc-400">暂无试卷</div>`; return; }
       const l = paper.layout, fmt = PAPER_FORMATS[l.pageSize] || PAPER_FORMATS['8K'];
       const isAS = printDocType === 'answerSheet';
+      const isAK = printDocType === 'answerKey';
+      const isBP = printDocType === 'blueprint';
+      const isDoc = isAK || isBP;
       const paginated = isAS
         ? paginateIntoSheets(buildAnswerSheetBlocks(paper, fmt), paper, fmt, false, true)
-        : paginateIntoSheets(buildPrintPaperBlocks(paper, fmt), paper, fmt, false, false);
+        : isDoc
+          ? { html: isAK ? buildAnswerKeyHTML(paper) : buildBlueprintHTML(paper), sheetCount: 1, pageCount: 1, totalHeightPx: 1180 }
+          : paginateIntoSheets(buildPrintPaperBlocks(paper, fmt), paper, fmt, false, false);
 
       area.innerHTML = `
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div class="${inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-9'} print-desk rounded-lg border border-line-light dark:border-line-dark p-4 sm:p-6 overflow-x-auto min-h-[80vh] flex flex-col items-center">
             <div class="no-print mb-4 inline-flex flex-wrap items-center gap-2.5 px-3 py-1 rounded-md bg-panel-light/95 dark:bg-panel-dark/95 border border-line-light dark:border-line-dark text-xs">
               <div class="inline-flex rounded bg-muted-light dark:bg-muted-dark p-0.5 text-[11px]">
-                <button onclick="printDocType='paper'; renderPrintView(document.getElementById('content-area'))" class="px-2 py-0.5 rounded ${!isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">试题卷</button>
+                <button onclick="printDocType='paper'; renderPrintView(document.getElementById('content-area'))" class="px-2 py-0.5 rounded ${printDocType==='paper'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">试题卷</button>
                 <button onclick="printDocType='answerSheet'; renderPrintView(document.getElementById('content-area'))" class="px-2 py-0.5 rounded ${isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">配套答题卡</button>
+                <button onclick="printDocType='answerKey'; renderPrintView(document.getElementById('content-area'))" class="px-2 py-0.5 rounded ${isAK?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">参考答案</button>
+                <button onclick="printDocType='blueprint'; renderPrintView(document.getElementById('content-area'))" class="px-2 py-0.5 rounded ${isBP?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">双向细目表</button>
               </div>
               <span class="h-3 w-px bg-line-light dark:bg-line-dark"></span>
-              <span class="font-mono font-medium">${fmt.short}</span><span class="font-mono text-[11px] text-zinc-400">${fmt.mm} · 共 ${paginated.sheetCount} 张 (${paginated.pageCount} 页)</span>
+              <span class="font-mono font-medium">${isDoc ? 'A4 归档件' : fmt.short}</span><span class="font-mono text-[11px] text-zinc-400">${isDoc ? '210 × 297 mm' : `${fmt.mm} · 共 ${paginated.sheetCount} 张 (${paginated.pageCount} 页)`}</span>
               <span class="h-3 w-px bg-line-light dark:bg-line-dark"></span>
               <button onclick="setPrintZoom(-0.06)" class="px-1 hover:bg-muted-light dark:hover:bg-muted-dark rounded">−</button>
               <span class="font-mono text-[11px] w-9 text-center tnum">${Math.round(printZoom*100)}%</span>
               <button onclick="setPrintZoom(0.06)" class="px-1 hover:bg-muted-light dark:hover:bg-muted-dark rounded">+</button>
-              <button onclick="printZoom=${fmt.defaultZoom}; renderPrintView(document.getElementById('content-area'))" class="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-white">适配</button>
-              ${!isAS ? `<span class="h-3 w-px bg-line-light dark:bg-line-dark"></span><button onclick="showTypstDrawer=!showTypstDrawer; renderPrintView(document.getElementById('content-area'))" class="text-[11px] text-zinc-600 dark:text-zinc-300 hover:underline">${showTypstDrawer?'收起':'查看'} .typ 源码</button>` : ''}
+              <button onclick="printZoom=${isDoc?0.84:fmt.defaultZoom}; renderPrintView(document.getElementById('content-area'))" class="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-white">适配</button>
+              ${printDocType==='paper' ? `<span class="h-3 w-px bg-line-light dark:bg-line-dark"></span><button onclick="showTypstDrawer=!showTypstDrawer; renderPrintView(document.getElementById('content-area'))" class="text-[11px] text-zinc-600 dark:text-zinc-300 hover:underline">${showTypstDrawer?'收起':'查看'} .typ 源码</button>` : ''}
+              ${isBP ? `<span class="h-3 w-px bg-line-light dark:bg-line-dark"></span><button onclick="exportBlueprintCSV(${paper.id})" class="text-[11px] font-medium text-zinc-800 dark:text-zinc-200 underline">导出 CSV</button>` : ''}
               <span class="h-3 w-px bg-line-light dark:bg-line-dark"></span>
               <button onclick="toggleInspector()" class="text-[11px] text-zinc-600 dark:text-zinc-300 hover:underline">${inspectorCollapsed?'展开属性栏':'收起属性栏'}</button>
             </div>
-            ${(!isAS && showTypstDrawer) ? `<div class="no-print w-full max-w-3xl mb-5 rounded-md bg-[#141518] text-zinc-200 p-3.5 border border-zinc-800"><div class="flex items-center justify-between mb-2 text-[11px] font-mono text-zinc-400"><span>WePaper_${paper.id}_${l.pageSize}.typ</span><button onclick="navigator.clipboard?.writeText(cachedTypstSource); toast('已复制 .typ')" class="text-zinc-200 hover:underline">复制</button></div><pre id="typst-pre" class="text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed text-zinc-300">加载中...</pre></div>` : ''}
-            <div class="w-full flex justify-center overflow-visible" style="height: ${Math.ceil(paginated.totalHeightPx * printZoom) + 16}px">
-              <div style="transform: scale(${printZoom}); transform-origin: top center;" class="flex flex-col gap-7 items-center shrink-0">
+            ${(printDocType==='paper' && showTypstDrawer) ? `<div class="no-print w-full max-w-3xl mb-5 rounded-md bg-[#141518] text-zinc-200 p-3.5 border border-zinc-800"><div class="flex items-center justify-between mb-2 text-[11px] font-mono text-zinc-400"><span>WePaper_${paper.id}_${l.pageSize}.typ</span><button onclick="navigator.clipboard?.writeText(cachedTypstSource); toast('已复制 .typ')" class="text-zinc-200 hover:underline">复制</button></div><pre id="typst-pre" class="text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed text-zinc-300">加载中...</pre></div>` : ''}
+            <div class="w-full flex justify-center overflow-visible" style="${isDoc ? '' : `height: ${Math.ceil(paginated.totalHeightPx * printZoom) + 16}px`}">
+              <div style="transform: scale(${isDoc ? Math.max(printZoom, 0.78) : printZoom}); transform-origin: top center;" class="flex flex-col gap-7 items-center shrink-0">
                 ${paginated.html}
               </div>
             </div>
@@ -2200,10 +2294,19 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           ${inspectorCollapsed ? '' : `
           <div class="no-print xl:col-span-3 xl:sticky xl:top-16 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg p-3.5 space-y-4 text-xs">
             <div class="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
-              <button onclick="printDocType='paper'; renderPrintView(document.getElementById('content-area'))" class="py-1.5 rounded ${!isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">试题卷</button>
-              <button onclick="printDocType='answerSheet'; renderPrintView(document.getElementById('content-area'))" class="py-1.5 rounded ${isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">配套答题卡</button>
+              <button onclick="printDocType='paper'; renderPrintView(document.getElementById('content-area'))" class="py-1 rounded ${printDocType==='paper'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">试题卷</button>
+              <button onclick="printDocType='answerSheet'; renderPrintView(document.getElementById('content-area'))" class="py-1 rounded ${isAS?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">配套答题卡</button>
+              <button onclick="printDocType='answerKey'; renderPrintView(document.getElementById('content-area'))" class="py-1 rounded ${isAK?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">参考答案</button>
+              <button onclick="printDocType='blueprint'; renderPrintView(document.getElementById('content-area'))" class="py-1 rounded ${isBP?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">双向细目表</button>
             </div>
             <div><div class="text-[11px] text-zinc-500 mb-1">试卷</div><select onchange="selectPrintPaper(Number(this.value))" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5">${db.papers.map(p=>`<option value="${p.id}" ${p.id===paper.id?'selected':''}>${p.title}</option>`).join('')}</select></div>
+            ${isDoc ? `
+              <div class="space-y-2.5 pt-2 border-t border-line-light dark:border-line-dark">
+                <p class="text-[11px] text-zinc-400 leading-relaxed">${isAK ? '精简纯答案及评分标准，适配教务处归档与阅卷老师速查，打印仅需 1–2 页。' : '标准校级命题双向细目表，含题号、题型、考查知识点、难度与占分比，支持打印与导出 Excel/CSV。'}</p>
+                <button onclick="window.print()" class="w-full py-2 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">打印 / 导出 PDF</button>
+                ${isBP ? `<button onclick="exportBlueprintCSV(${paper.id})" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">导出双向细目表 (.csv)</button>` : ''}
+              </div>
+            ` : `
             <div>
               <div class="flex justify-between text-[11px] text-zinc-500 mb-1"><span>纸张规格</span><span class="font-mono">${fmt.mm}</span></div>
               <div class="space-y-1">${Object.entries(PAPER_FORMATS).map(([k,f])=>`<button onclick="setPaperFormat(${paper.id},'${k}')" class="w-full px-2.5 py-1.5 rounded-md border text-left flex items-center justify-between ${l.pageSize===k?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark hover:border-zinc-400'}"><span>${f.label} <span class="text-[10px] text-zinc-400 font-normal">${f.note}</span></span><span class="font-mono text-[10px] text-zinc-500">${k}</span></button>`).join('')}</div>
@@ -2272,11 +2375,12 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                 <button onclick="window.open('/api/papers/${paper.id}/typst?download=1&variant=${abVariant}','_blank')" class="w-full py-1.5 rounded-md border border-line-light dark:border-line-dark hover:bg-muted-light dark:hover:bg-muted-dark">下载 Typst (.typ)</button>
               </div>
             `}
+            `}
           </div>
           `}
         </div>
       `;
-      if (!isAS && showTypstDrawer) loadTypstSource(paper.id);
+      if (printDocType === 'paper' && showTypstDrawer) loadTypstSource(paper.id);
     }
 
     function selectPrintPaper(id) { printPaperId = id; const p = db.papers.find(x => x.id === id); printZoom = (PAPER_FORMATS[p?.layout?.pageSize] || PAPER_FORMATS['8K']).defaultZoom; if (currentView === 'print') renderPrintView(document.getElementById('content-area')); }
@@ -2340,7 +2444,21 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
     let monitoringSessionId = null;
     let monitorTimerId = null;
     let monitorAutoRefresh = true;
+    let monitorAudioAlert = true;
+    let lastMonitorAlertSum = -1;
     let monitorData = null;
+
+    function playMonitorAlertChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.26);
+      } catch {}
+    }
 
     function stopMonitorPolling() {
       if (monitorTimerId) { clearInterval(monitorTimerId); monitorTimerId = null; }
@@ -2396,7 +2514,14 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
     async function fetchMonitorData(renderAfter = true) {
       if (!monitoringSessionId) return;
       try {
-        monitorData = await api(`/api/sessions/${monitoringSessionId}/monitor`);
+        const next = await api(`/api/sessions/${monitoringSessionId}/monitor`);
+        const curSwitchSum = (next.seats || []).reduce((s, x) => s + (x.switchCount || 0), 0);
+        if (lastMonitorAlertSum >= 0 && curSwitchSum > lastMonitorAlertSum && monitorAudioAlert) {
+          playMonitorAlertChime();
+          toast('检测到考场新增切屏/异常事件！', true);
+        }
+        lastMonitorAlertSum = curSwitchSum;
+        monitorData = next;
         if (renderAfter && currentView === 'sessions' && monitoringSessionId) {
           drawClassroomMonitorUI(document.getElementById('content-area'));
         }
@@ -2423,10 +2548,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
 
     function drawClassroomMonitorUI(area) {
       if (!monitorData) return;
-      const { session: sess, paperTitle, questionCount, stats, seats } = monitorData;
-      // Classic Chinese classroom: 3 groups of 2 seats per row (6 seats/row), minimum 24 desks
-      const totalDesks = Math.max(24, Math.ceil(seats.length / 6) * 6);
-      const rows = totalDesks / 6;
+      const { session: sess, paperTitle, questionCount, stats, seats, absentStudents } = monitorData;
+      const room = sess.classroomId ? (db.classrooms || []).find(r => r.id === sess.classroomId) : null;
+      const baseCap = room ? room.capacity : 24;
+      const totalDesks = Math.max(baseCap, Math.ceil(seats.length / 6) * 6);
+      const rows = Math.ceil(totalDesks / 6);
 
       const renderDesk = (idx) => {
         const seat = seats[idx];
@@ -2498,8 +2624,10 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
               <span class="font-mono px-2 py-0.5 rounded bg-muted-light dark:bg-muted-dark text-[11px]">访问码 ${sess.accessCode}</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="monitorAutoRefresh=!monitorAutoRefresh; renderClassroomMonitor(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark ${monitorAutoRefresh?'text-emerald-600 dark:text-emerald-400':'text-zinc-400'}">${monitorAutoRefresh?'● 实时刷新中 (4s)':'○ 已暂停刷新'}</button>
-              <button onclick="fetchMonitorData(true)" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">立即刷新</button>
+              <button onclick="openRoomBroadcastModal(${sess.id})" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:border-zinc-900 font-medium">全员广播</button>
+              <button onclick="window.open('/api/sessions/${sess.id}/report.csv','_blank')" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">导出考场记录表</button>
+              <button onclick="monitorAudioAlert=!monitorAudioAlert; drawClassroomMonitorUI(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">${monitorAudioAlert?'提示音：开':'提示音：静音'}</button>
+              <button onclick="monitorAutoRefresh=!monitorAutoRefresh; renderClassroomMonitor(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark ${monitorAutoRefresh?'text-emerald-600 dark:text-emerald-400':'text-zinc-400'}">${monitorAutoRefresh?'● 实时刷新 (4s)':'○ 已暂停'}</button>
               <button onclick="forceSubmitEntireRoom(${sess.id})" ${stats.inProgress===0?'disabled':''} class="px-3 py-1 rounded bg-seal text-white font-medium disabled:opacity-40">全员强制收卷 (${stats.inProgress})</button>
             </div>
           </div>
@@ -2507,16 +2635,25 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           <!-- Blackboard / Podium Banner -->
           <div class="rounded-xl bg-[#1D2B24] text-zinc-100 px-6 py-4 shadow-sm border border-[#2D4036] flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div class="text-[11px] text-emerald-300/80 tracking-widest uppercase">考场讲台 · 实时监考视图</div>
+              <div class="text-[11px] text-emerald-300/80 tracking-widest uppercase">考场讲台 · ${room ? `${escapeHtml(room.building)} ${escapeHtml(room.name)} (${room.capacity}座)` : '标准教室实时监考'}</div>
               <div class="text-base font-semibold mt-0.5">${escapeHtml(paperTitle)}（共 ${questionCount} 题 · ${sess.duration} 分钟）</div>
+              ${sess.broadcastMsg ? `<div class="text-[11px] text-amber-300 mt-1">当前广播：${escapeHtml(sess.broadcastMsg)}</div>` : ''}
             </div>
             <div class="flex flex-wrap items-center gap-5 font-mono tnum">
               <div class="text-center"><div class="text-[10px] text-zinc-400">已入场</div><div class="text-lg font-semibold">${stats.total}</div></div>
               <div class="text-center"><div class="text-[10px] text-emerald-300/80">在线作答</div><div class="text-lg font-semibold text-emerald-400">${stats.online}</div></div>
               <div class="text-center"><div class="text-[10px] text-zinc-400">已交卷</div><div class="text-lg font-semibold">${stats.submitted}</div></div>
+              <div class="text-center"><div class="text-[10px] text-amber-300/80">未入场/缺考</div><div class="text-lg font-semibold text-amber-300">${stats.absent||0}</div></div>
               <div class="text-center"><div class="text-[10px] text-red-300/80">切屏异常</div><div class="text-lg font-semibold ${stats.alerts>0?'text-red-400':''}">${stats.alerts}</div></div>
             </div>
           </div>
+
+          ${(absentStudents && absentStudents.length) ? `
+            <div class="p-3 rounded-lg bg-amber-500/[0.06] border border-amber-500/30 flex flex-wrap items-center gap-2 text-[11px]">
+              <span class="font-semibold text-amber-700 dark:text-amber-400">未入场 / 疑似缺考（${absentStudents.length} 人）：</span>
+              ${absentStudents.map(st => `<span class="px-2 py-0.5 rounded bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark">${escapeHtml(st.name)} <span class="font-mono text-zinc-400">${escapeHtml(st.studentNo)}</span></span>`).join('')}
+            </div>
+          ` : ''}
 
           <!-- Legend -->
           <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-zinc-500">
@@ -2608,6 +2745,25 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       fetchMonitorData(true);
     }
 
+    function openRoomBroadcastModal(sessionId) {
+      openModal('考场全员广播通知', `
+        <form onsubmit="submitRoomBroadcast(event, ${sessionId})" class="space-y-3 text-xs">
+          <div class="text-zinc-500">消息将在 5 秒内推送到全考场所有在线考生的屏幕顶部（留空提交可清除当前广播）。</div>
+          <textarea id="room-bc-msg" rows="3" placeholder="例如：第 14 题数据有更新，请以黑板板书为准；距离收卷还有 15 分钟。" class="w-full p-2.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark">${escapeHtml(monitorData?.session?.broadcastMsg||'')}</textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button>
+            <button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">立即全员广播</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+    }
+    async function submitRoomBroadcast(e, sessionId) {
+      e.preventDefault();
+      const message = (document.getElementById('room-bc-msg')?.value || '').trim();
+      await api(`/api/sessions/${sessionId}/broadcast`, { method: 'POST', body: JSON.stringify({ message }) });
+      closeModal(); toast(message ? '已向全考场发送广播' : '已清除广播'); fetchMonitorData(true);
+    }
+
     function openCreateSessionModal() {
       openModal('发布考试场次', `
         <form onsubmit="createSession(event)" class="space-y-3 text-xs">
@@ -2615,6 +2771,10 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           <div class="grid grid-cols-2 gap-3">
             <div><label class="block mb-1 text-zinc-500">绑定试卷</label><select id="ms-paper" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5">${db.papers.map(p=>`<option value="${p.id}">${p.title}</option>`).join('')}</select></div>
             <div><label class="block mb-1 text-zinc-500">访问码</label><input id="ms-code" required value="WP${Math.floor(1000+Math.random()*9000)}" class="w-full font-mono uppercase rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block mb-1 text-zinc-500">参考班级（可选，用于缺考对照）</label><select id="ms-class" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"><option value="0">不限班级</option>${(db.classes||[]).map(c=>`<option value="${c.id}">${escapeHtml(c.grade?c.grade+' · ':'')}${escapeHtml(c.name)}</option>`).join('')}</select></div>
+            <div><label class="block mb-1 text-zinc-500">考场教室（可选，决定座位布局）</label><select id="ms-room" class="w-full rounded-md border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark px-2.5 py-1.5"><option value="0">默认标准教室 (24座)</option>${(db.classrooms||[]).map(r=>`<option value="${r.id}">${escapeHtml(r.building)} ${escapeHtml(r.name)} (${r.capacity}座)</option>`).join('')}</select></div>
           </div>
           <div class="flex flex-wrap gap-4 pt-1">
             <label class="flex items-center gap-1.5"><input type="checkbox" id="ms-sw" checked class="accent-zinc-900"/>切屏监测</label>
@@ -2638,6 +2798,8 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       try {
         const created = await api('/api/sessions', { method: 'POST', body: JSON.stringify({
           paperId: Number(document.getElementById('ms-paper').value),
+          classId: Number(document.getElementById('ms-class')?.value || 0),
+          classroomId: Number(document.getElementById('ms-room')?.value || 0),
           title: document.getElementById('ms-title').value.trim(),
           accessCode: document.getElementById('ms-code').value.trim().toUpperCase(),
           proctor: {
@@ -3180,7 +3342,14 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                 </div>
                 <div class="flex items-center justify-between p-3.5 rounded-md border border-line-light dark:border-line-dark">
                   <div><div class="font-medium">导出全库 JSON 备份</div><div class="text-[11px] text-zinc-400 mt-0.5">包含全部试题、试卷排版、考场与答卷成绩</div></div>
-                  <button onclick="window.open('/api/backup.json','_blank')" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">下载备份</button>
+                  <button onclick="window.open('/api/backup.json','_blank')" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">下载 JSON</button>
+                </div>
+                <div class="p-3.5 rounded-md border border-line-light dark:border-line-dark space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <div><div class="font-medium">SQLite 热备快照（每日自动备份，保留近 7 份）</div><div class="text-[11px] text-zinc-400 mt-0.5">基于 VACUUM INTO 在线原子热备，不阻塞考试交卷</div></div>
+                    <button onclick="createSQLiteSnapshotNow()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark hover:border-zinc-900 font-medium">立即创建热备</button>
+                  </div>
+                  <div id="backup-snap-list" class="text-[11px] font-mono text-zinc-500">加载快照列表中...</div>
                 </div>
                 <div class="flex items-center justify-between p-3.5 rounded-md border border-seal/35">
                   <div><div class="font-medium text-seal">重置为 2017 河南高考全国Ⅰ卷全科示例库</div><div class="text-[11px] text-zinc-400 mt-0.5">清空当前数据库并恢复语文/数学/英语/理综/文综全套试卷</div></div>
@@ -3202,6 +3371,23 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           </div>
         </div>
       `;
+      if (settingsTab === 'backup') loadBackupSnapshots();
+    }
+
+    async function loadBackupSnapshots() {
+      const el = document.getElementById('backup-snap-list');
+      if (!el) return;
+      try {
+        const list = await api('/api/backups');
+        if (!list.length) { el.textContent = '暂无热备快照，可点击右上角「立即创建热备」生成首份快照'; return; }
+        el.innerHTML = `<div class="divide-y divide-line-light dark:divide-line-dark border-t border-line-light dark:border-line-dark pt-1">${list.map(b => `<div class="py-1.5 flex items-center justify-between"><span>${escapeHtml(b.name)} <span class="text-zinc-400">(${(b.size/1024).toFixed(1)} KB)</span></span><a href="/api/backups/${encodeURIComponent(b.name)}" class="underline text-zinc-800 dark:text-zinc-200">下载 .db</a></div>`).join('')}</div>`;
+      } catch {}
+    }
+
+    async function createSQLiteSnapshotNow() {
+      const res = await api('/api/backups/now', { method: 'POST' });
+      toast(`已生成热备快照：${res.name}`);
+      loadBackupSnapshots();
     }
 
     async function saveSettingsPartial(e) {
@@ -3223,45 +3409,57 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       await refreshBootstrap(false); navigate('dashboard'); toast('已恢复示例数据');
     }
 
-    // --- Module 8: Organization, Roster & Multi-Role RBAC (教务与人员) ---
-    let orgTab = 'roster'; // roster | users
+    // --- Module 8: Organization, Roster, Classrooms & Multi-Role Staff RBAC (教务与人员) ---
+    let orgTab = 'roster'; // roster | classrooms | users
+    let selectedGrade = 'all';
     let selectedClassId = null;
 
     function renderOrgView(area) {
-      const classes = db.classes || [];
+      const allClasses = db.classes || [];
+      const grades = Array.from(new Set(allClasses.map(c => c.grade).filter(Boolean)));
+      const classes = selectedGrade === 'all' ? allClasses : allClasses.filter(c => c.grade === selectedGrade);
       const students = db.students || [];
+      const classrooms = db.classrooms || [];
       const users = db.users || [];
       const isAdmin = !db.currentUser || db.currentUser.r === 'admin';
-      if (!selectedClassId && classes[0]) selectedClassId = classes[0].id;
+      if ((!selectedClassId || !classes.some(c => c.id === selectedClassId)) && classes[0]) selectedClassId = classes[0].id;
       const curClass = classes.find(c => c.id === selectedClassId);
-      const classStudents = students.filter(s => !selectedClassId || s.classId === selectedClassId);
+      const classStudents = students.filter(s => !curClass || s.classId === curClass.id);
 
       area.innerHTML = `
         <div class="space-y-4 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line-light dark:border-line-dark">
             <div class="inline-flex p-0.5 rounded-md bg-muted-light dark:bg-muted-dark">
-              <button onclick="orgTab='roster'; renderOrgView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${orgTab==='roster'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">班级与学生花名册 (${students.length})</button>
-              <button onclick="orgTab='users'; renderOrgView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${orgTab==='users'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">教师账号与权限 RBAC (${users.length})</button>
+              <button onclick="orgTab='roster'; renderOrgView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${orgTab==='roster'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">年级 / 班级 / 学生 (${students.length})</button>
+              <button onclick="orgTab='classrooms'; renderOrgView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${orgTab==='classrooms'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">考场教室 (${classrooms.length})</button>
+              <button onclick="orgTab='users'; renderOrgView(document.getElementById('content-area'))" class="px-3 py-1 rounded ${orgTab==='users'?'bg-panel-light dark:bg-panel-dark font-medium shadow-sm':'text-zinc-500'}">教职工与权限 (${users.length})</button>
             </div>
             ${orgTab === 'roster'
-              ? `<div class="flex gap-2"><button onclick="openCreateClassModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">+ 新建班级</button><button onclick="openBulkStudentModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">批量导入花名册</button></div>`
-              : (isAdmin ? `<button onclick="openCreateUserModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">+ 新增教师 / 阅卷员</button>` : '')}
+              ? `<div class="flex flex-wrap gap-2"><button onclick="window.open('/api/students/export.csv${curClass?'?classId='+curClass.id:''}','_blank')" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">导出学生 CSV</button><button onclick="openCreateClassModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">+ 新建年级/班级</button><button onclick="openBulkStudentModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">批量导入学生</button></div>`
+              : orgTab === 'classrooms'
+                ? `<div class="flex flex-wrap gap-2"><button onclick="window.open('/api/classrooms/export.csv','_blank')" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">导出教室 CSV</button><button onclick="openCreateClassroomModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">+ 新建考场教室</button></div>`
+                : `<div class="flex flex-wrap gap-2"><button onclick="window.open('/api/users/export.csv','_blank')" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:bg-muted-light dark:hover:bg-muted-dark">导出教职工 CSV</button>${isAdmin ? `<button onclick="openBulkUsersModal()" class="px-3 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark">批量导入员工</button><button onclick="openCreateUserModal()" class="px-3 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">+ 新增教师 / 员工</button>` : ''}</div>`}
           </div>
 
           ${orgTab === 'roster' ? `
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-zinc-400 mr-1">年级筛选：</span>
+              <button onclick="selectedGrade='all'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedGrade==='all'?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">全部年级</button>
+              ${grades.map(g => `<button onclick="selectedGrade='${escapeHtml(g)}'; renderOrgView(document.getElementById('content-area'))" class="px-2.5 py-1 rounded border ${selectedGrade===g?'border-zinc-900 dark:border-zinc-100 bg-muted-light dark:bg-muted-dark font-medium':'border-line-light dark:border-line-dark text-zinc-500'}">${escapeHtml(g)}</button>`).join('')}
+            </div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div class="lg:col-span-4 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg divide-y divide-line-light dark:divide-line-dark">
                 <div class="px-3.5 py-2.5 font-semibold text-zinc-500">班级列表 (${classes.length})</div>
                 ${classes.map(c => {
                   const cnt = students.filter(s => s.classId === c.id).length;
                   const act = c.id === selectedClassId;
-                  return `<div onclick="selectedClassId=${c.id}; renderOrgView(document.getElementById('content-area'))" class="px-3.5 py-3 flex items-center justify-between cursor-pointer ${act?'bg-muted-light dark:bg-muted-dark font-medium':'hover:bg-muted-light/40 dark:hover:bg-muted-dark/30'}"><div><div>${escapeHtml(c.name)}</div><div class="text-[11px] text-zinc-400 font-normal">${escapeHtml(c.grade||'')} · 班主任 ${escapeHtml(c.headTeacher||'未设')}</div></div><div class="flex items-center gap-2"><span class="font-mono text-zinc-500">${cnt} 人</span><button onclick="event.stopPropagation(); deleteClass(${c.id})" class="text-zinc-400 hover:text-seal">✕</button></div></div>`;
+                  return `<div onclick="selectedClassId=${c.id}; renderOrgView(document.getElementById('content-area'))" class="px-3.5 py-3 flex items-center justify-between cursor-pointer ${act?'bg-muted-light dark:bg-muted-dark font-medium':'hover:bg-muted-light/40 dark:hover:bg-muted-dark/30'}"><div><div>${escapeHtml(c.name)}</div><div class="text-[11px] text-zinc-400 font-normal">${escapeHtml(c.grade||'未设年级')} · 班主任 ${escapeHtml(c.headTeacher||'未设')}</div></div><div class="flex items-center gap-2"><span class="font-mono text-zinc-500">${cnt} 人</span><button onclick="event.stopPropagation(); deleteClass(${c.id})" class="text-zinc-400 hover:text-seal">✕</button></div></div>`;
                 }).join('') || `<div class="p-6 text-center text-zinc-400">暂无班级</div>`}
               </div>
               <div class="lg:col-span-8 bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
                 <div class="px-4 py-2.5 border-b border-line-light dark:border-line-dark flex items-center justify-between">
                   <span class="font-semibold">${curClass ? `${escapeHtml(curClass.name)} 学生花名册` : '全部学生'} (${classStudents.length} 人)</span>
-                  <span class="text-zinc-400 text-[11px]">支持 14 位河南高考考生号</span>
+                  <span class="text-zinc-400 text-[11px]">支持 14 位考生号 · 可绑定至考试场次</span>
                 </div>
                 <table class="w-full text-left">
                   <thead class="border-b border-line-light dark:border-line-dark text-zinc-500 bg-bg-light/60 dark:bg-bg-dark/40">
@@ -3275,10 +3473,29 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                         <td class="px-4 py-2.5 text-zinc-500">${escapeHtml(st.gender||'—')}</td>
                         <td class="px-4 py-2.5 text-right"><button onclick="deleteStudent(${st.id})" class="text-zinc-400 hover:text-seal">移除</button></td>
                       </tr>
-                    `).join('') || `<tr><td colspan="4" class="py-10 text-center text-zinc-400">该班级暂无学生，请点击右上角「批量导入花名册」</td></tr>`}
+                    `).join('') || `<tr><td colspan="4" class="py-10 text-center text-zinc-400">该班级暂无学生，请点击右上角「批量导入学生」</td></tr>`}
                   </tbody>
                 </table>
               </div>
+            </div>
+          ` : orgTab === 'classrooms' ? `
+            <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
+              <table class="w-full text-left">
+                <thead class="border-b border-line-light dark:border-line-dark text-zinc-500 bg-bg-light/60 dark:bg-bg-dark/40">
+                  <tr><th class="px-4 py-2.5 font-medium">考场教室名称</th><th class="px-4 py-2.5 font-medium">教学楼 / 位置</th><th class="px-4 py-2.5 font-medium">总座位数</th><th class="px-4 py-2.5 font-medium">每行座位数</th><th class="px-4 py-2.5 font-medium text-right">操作</th></tr>
+                </thead>
+                <tbody class="divide-y divide-line-light dark:divide-line-dark">
+                  ${classrooms.map(r => `
+                    <tr>
+                      <td class="px-4 py-3 font-medium">${escapeHtml(r.name)}</td>
+                      <td class="px-4 py-3 text-zinc-500">${escapeHtml(r.building||'—')}</td>
+                      <td class="px-4 py-3 font-mono">${r.capacity} 座</td>
+                      <td class="px-4 py-3 font-mono">${r.seatsPerRow} 列</td>
+                      <td class="px-4 py-3 text-right"><button onclick="deleteClassroom(${r.id})" class="text-zinc-400 hover:text-seal">删除</button></td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="5" class="py-10 text-center text-zinc-400">暂无考场教室，请点击右上角「+ 新建考场教室」</td></tr>`}
+                </tbody>
+              </table>
             </div>
           ` : `
             <div class="bg-panel-light dark:bg-panel-dark border border-line-light dark:border-line-dark rounded-lg overflow-hidden">
@@ -3303,6 +3520,29 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           `}
         </div>
       `;
+    }
+
+    function openCreateClassroomModal() {
+      openModal('新建考场教室', `<form onsubmit="submitCreateClassroom(event)" class="space-y-3 text-xs"><div><label class="block mb-1 text-zinc-500">教室名称</label><input name="name" required placeholder="如：302 标准考场 / 机房 B" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">所属楼栋 / 位置</label><input name="building" placeholder="如：一号教学楼三层" class="w-full px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div class="grid grid-cols-2 gap-2.5"><div><label class="block mb-1 text-zinc-500">总座位数</label><input name="capacity" type="number" min="6" max="120" value="30" class="w-full font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div><div><label class="block mb-1 text-zinc-500">每行座位数</label><input name="seatsPerRow" type="number" min="4" max="12" value="6" class="w-full font-mono px-2.5 py-1.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"/></div></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">创建教室</button></div></form>`, 'max-w-md');
+    }
+    async function submitCreateClassroom(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const created = await api('/api/classrooms', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), building: fd.get('building'), capacity: Number(fd.get('capacity')||30), seatsPerRow: Number(fd.get('seatsPerRow')||6) }) });
+      db.classrooms = db.classrooms || []; db.classrooms.push(created); closeModal(); renderOrgView(document.getElementById('content-area')); toast('已创建考场教室');
+    }
+    async function deleteClassroom(id) {
+      await api(`/api/classrooms/${id}`, { method: 'DELETE' });
+      db.classrooms = (db.classrooms || []).filter(r => r.id !== id); renderOrgView(document.getElementById('content-area')); toast('已删除教室');
+    }
+    function openBulkUsersModal() {
+      openModal('批量导入教职工 / 教师账号', `<form onsubmit="submitBulkUsers(event)" class="space-y-3 text-xs"><div class="text-zinc-500">支持 Excel 直接复制粘贴或逗号分隔（每行格式：<code>账号,姓名,初始密码,角色(teacher/grader/admin),负责学科</code>）：</div><textarea name="text" rows="7" required placeholder="zhao,赵老师,teacher123,teacher,物理/化学&#10;qian,钱阅卷员,grader123,grader,语文" class="w-full font-mono p-2.5 rounded border border-line-light dark:border-line-dark bg-bg-light dark:bg-bg-dark"></textarea><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded border border-line-light dark:border-line-dark">取消</button><button type="submit" class="px-4 py-1.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium">立即批量导入</button></div></form>`, 'max-w-lg');
+    }
+    async function submitBulkUsers(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const res = await api('/api/users/import', { method: 'POST', body: JSON.stringify({ text: fd.get('text') }) });
+      db.users = await api('/api/users'); closeModal(); renderOrgView(document.getElementById('content-area')); toast(`成功导入 ${res.imported} 名教职工`);
     }
 
     function openCreateClassModal() {

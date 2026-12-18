@@ -48,6 +48,14 @@ func (s *SQLiteStore) seedOrgIfEmpty(ctx context.Context) error {
 			})
 		}
 	}
+
+	var rCount int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM classrooms`).Scan(&rCount); err == nil && rCount == 0 {
+		r1 := model.Classroom{Name: "301 标准考场", Building: "一号教学楼", Capacity: 30, SeatsPerRow: 6}
+		r2 := model.Classroom{Name: "计算机机房 A", Building: "实验楼二层", Capacity: 48, SeatsPerRow: 6}
+		_ = s.CreateClassroom(ctx, &r1)
+		_ = s.CreateClassroom(ctx, &r2)
+	}
 	return nil
 }
 
@@ -260,6 +268,64 @@ func (s *SQLiteStore) DeleteStudent(ctx context.Context, id int64) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// --- Classrooms ---
+
+func (s *SQLiteStore) ListClassrooms(ctx context.Context) ([]model.Classroom, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, building, capacity, seats_per_row, created_at FROM classrooms ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]model.Classroom, 0)
+	for rows.Next() {
+		var r model.Classroom
+		if err := rows.Scan(&r.ID, &r.Name, &r.Building, &r.Capacity, &r.SeatsPerRow, &r.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) CreateClassroom(ctx context.Context, r *model.Classroom) error {
+	now := time.Now().UTC()
+	if r.Capacity <= 0 {
+		r.Capacity = 30
+	}
+	if r.SeatsPerRow <= 0 {
+		r.SeatsPerRow = 6
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO classrooms(name, building, capacity, seats_per_row, created_at) VALUES(?,?,?,?,?)`,
+		strings.TrimSpace(r.Name), strings.TrimSpace(r.Building), r.Capacity, r.SeatsPerRow, now)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			return ErrConflict
+		}
+		return err
+	}
+	r.ID, _ = res.LastInsertId()
+	r.CreatedAt = now
+	return nil
+}
+
+func (s *SQLiteStore) DeleteClassroom(ctx context.Context, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM classrooms WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// BackupToFile performs an atomic SQLite hot backup via VACUUM INTO.
+func (s *SQLiteStore) BackupToFile(ctx context.Context, dstPath string) error {
+	safe := strings.ReplaceAll(dstPath, "'", "''")
+	_, err := s.db.ExecContext(ctx, "VACUUM INTO '"+safe+"'")
+	return err
 }
 
 func scanUser(sc scanner) (model.User, error) {

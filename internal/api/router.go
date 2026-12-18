@@ -79,22 +79,36 @@ func (s *Server) Handler() http.Handler {
 
 	// Users & RBAC (Admin only for mutations)
 	mux.HandleFunc("GET /api/users", s.requireAdmin(s.handleListUsers))
+	mux.HandleFunc("GET /api/users/export.csv", s.requireAdmin(s.handleExportUsersCSV))
+	mux.HandleFunc("POST /api/users/import", s.requireRole("admin", s.handleBulkImportUsers))
 	mux.HandleFunc("POST /api/users", s.requireRole("admin", s.handleCreateUser))
 	mux.HandleFunc("PUT /api/users/{id}", s.requireRole("admin", s.handleUpdateUser))
 	mux.HandleFunc("DELETE /api/users/{id}", s.requireRole("admin", s.handleDeleteUser))
 
-	// Classes & Students Roster
+	// Classes, Classrooms & Students Roster
 	mux.HandleFunc("GET /api/classes", s.requireAdmin(s.handleListClasses))
 	mux.HandleFunc("POST /api/classes", s.requireAdmin(s.handleCreateClass))
 	mux.HandleFunc("DELETE /api/classes/{id}", s.requireAdmin(s.handleDeleteClass))
+	mux.HandleFunc("GET /api/classrooms", s.requireAdmin(s.handleListClassrooms))
+	mux.HandleFunc("POST /api/classrooms", s.requireAdmin(s.handleCreateClassroom))
+	mux.HandleFunc("DELETE /api/classrooms/{id}", s.requireAdmin(s.handleDeleteClassroom))
+	mux.HandleFunc("GET /api/classrooms/export.csv", s.requireAdmin(s.handleExportClassroomsCSV))
 	mux.HandleFunc("GET /api/students", s.requireAdmin(s.handleListStudents))
+	mux.HandleFunc("GET /api/students/export.csv", s.requireAdmin(s.handleExportStudentsCSV))
 	mux.HandleFunc("POST /api/students", s.requireAdmin(s.handleCreateStudent))
 	mux.HandleFunc("POST /api/students/import", s.requireAdmin(s.handleBulkImportStudents))
 	mux.HandleFunc("DELETE /api/students/{id}", s.requireAdmin(s.handleDeleteStudent))
 
+	// SQLite Automated Hot Backups
+	mux.HandleFunc("GET /api/backups", s.requireAdmin(s.handleListBackups))
+	mux.HandleFunc("POST /api/backups/now", s.requireAdmin(s.handleCreateBackupNow))
+	mux.HandleFunc("GET /api/backups/{name}", s.requireAdmin(s.handleDownloadBackup))
+
 	mux.HandleFunc("GET /api/sessions", s.requireAdmin(s.handleListSessions))
 	mux.HandleFunc("POST /api/sessions", s.requireAdmin(s.handleCreateSession))
 	mux.HandleFunc("GET /api/sessions/{id}/monitor", s.requireAdmin(s.handleSessionMonitor))
+	mux.HandleFunc("POST /api/sessions/{id}/broadcast", s.requireAdmin(s.handleSessionBroadcast))
+	mux.HandleFunc("GET /api/sessions/{id}/report.csv", s.requireAdmin(s.handleExportSessionReportCSV))
 	mux.HandleFunc("POST /api/sessions/{id}/force-submit-all", s.requireAdmin(s.handleForceSubmitAll))
 	mux.HandleFunc("PATCH /api/sessions/{id}/status", s.requireAdmin(s.handleUpdateSessionStatus))
 	mux.HandleFunc("DELETE /api/sessions/{id}", s.requireAdmin(s.handleDeleteSession))

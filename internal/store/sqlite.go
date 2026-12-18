@@ -158,6 +158,15 @@ CREATE TABLE IF NOT EXISTS students (
 	FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS classrooms (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL UNIQUE,
+	building TEXT NOT NULL DEFAULT '',
+	capacity INTEGER NOT NULL DEFAULT 36,
+	seats_per_row INTEGER NOT NULL DEFAULT 6,
+	created_at DATETIME NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_attempts_session_student ON attempts(session_id, student_no);
 CREATE INDEX IF NOT EXISTS idx_sessions_code ON exam_sessions(access_code);
 CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
@@ -175,6 +184,9 @@ CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE attempts ADD COLUMN force_submitted INTEGER NOT NULL DEFAULT 0`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE questions ADD COLUMN audio_url TEXT NOT NULL DEFAULT ''`)
 	_, _ = s.db.ExecContext(ctx, `ALTER TABLE questions ADD COLUMN audio_limit INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE exam_sessions ADD COLUMN class_id INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE exam_sessions ADD COLUMN classroom_id INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.db.ExecContext(ctx, `ALTER TABLE exam_sessions ADD COLUMN broadcast_msg TEXT NOT NULL DEFAULT ''`)
 	return nil
 }
 
@@ -403,8 +415,10 @@ func (s *SQLiteStore) DeletePaper(ctx context.Context, id int64) error {
 
 // --- Sessions ---
 
+const sessionSelectCols = `id, paper_id, class_id, classroom_id, title, access_code, duration, status, proctor_json, broadcast_msg, created_at`
+
 func (s *SQLiteStore) ListSessions(ctx context.Context) ([]model.ExamSession, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, paper_id, title, access_code, duration, status, proctor_json, created_at FROM exam_sessions ORDER BY id DESC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+sessionSelectCols+` FROM exam_sessions ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -422,7 +436,7 @@ func (s *SQLiteStore) ListSessions(ctx context.Context) ([]model.ExamSession, er
 }
 
 func (s *SQLiteStore) GetSession(ctx context.Context, id int64) (*model.ExamSession, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, paper_id, title, access_code, duration, status, proctor_json, created_at FROM exam_sessions WHERE id=?`, id)
+	row := s.db.QueryRowContext(ctx, `SELECT `+sessionSelectCols+` FROM exam_sessions WHERE id=?`, id)
 	es, err := scanSession(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -431,7 +445,7 @@ func (s *SQLiteStore) GetSession(ctx context.Context, id int64) (*model.ExamSess
 }
 
 func (s *SQLiteStore) GetSessionByCode(ctx context.Context, code string) (*model.ExamSession, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id, paper_id, title, access_code, duration, status, proctor_json, created_at FROM exam_sessions WHERE UPPER(access_code)=UPPER(?)`, strings.TrimSpace(code))
+	row := s.db.QueryRowContext(ctx, `SELECT `+sessionSelectCols+` FROM exam_sessions WHERE UPPER(access_code)=UPPER(?)`, strings.TrimSpace(code))
 	es, err := scanSession(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -446,8 +460,8 @@ func (s *SQLiteStore) CreateSession(ctx context.Context, es *model.ExamSession) 
 		es.Status = "active"
 	}
 	procB, _ := json.Marshal(es.Proctor)
-	res, err := s.db.ExecContext(ctx, `INSERT INTO exam_sessions(paper_id, title, access_code, duration, status, proctor_json, created_at) VALUES(?,?,?,?,?,?,?)`,
-		es.PaperID, es.Title, es.AccessCode, es.Duration, es.Status, string(procB), now)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO exam_sessions(paper_id, class_id, classroom_id, title, access_code, duration, status, proctor_json, broadcast_msg, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		es.PaperID, es.ClassID, es.ClassroomID, es.Title, es.AccessCode, es.Duration, es.Status, string(procB), es.BroadcastMsg, now)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			return ErrConflict
@@ -456,6 +470,17 @@ func (s *SQLiteStore) CreateSession(ctx context.Context, es *model.ExamSession) 
 	}
 	es.ID, _ = res.LastInsertId()
 	es.CreatedAt = now
+	return nil
+}
+
+func (s *SQLiteStore) SetSessionBroadcast(ctx context.Context, id int64, msg string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE exam_sessions SET broadcast_msg=? WHERE id=?`, msg, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
 	return nil
 }
 
@@ -666,7 +691,7 @@ func scanPaper(sc scanner) (model.Paper, error) {
 func scanSession(sc scanner) (model.ExamSession, error) {
 	var es model.ExamSession
 	var procRaw string
-	err := sc.Scan(&es.ID, &es.PaperID, &es.Title, &es.AccessCode, &es.Duration, &es.Status, &procRaw, &es.CreatedAt)
+	err := sc.Scan(&es.ID, &es.PaperID, &es.ClassID, &es.ClassroomID, &es.Title, &es.AccessCode, &es.Duration, &es.Status, &procRaw, &es.BroadcastMsg, &es.CreatedAt)
 	if err != nil {
 		return es, err
 	}

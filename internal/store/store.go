@@ -43,6 +43,7 @@ type Store interface {
 	GetSessionByCode(ctx context.Context, code string) (*model.ExamSession, error)
 	CreateSession(ctx context.Context, s *model.ExamSession) error
 	UpdateSessionStatus(ctx context.Context, id int64, status string) error
+	SetSessionBroadcast(ctx context.Context, id int64, msg string) error
 	DeleteSession(ctx context.Context, id int64) error
 
 	// Attempts (Candidate submissions & live state)
@@ -77,6 +78,12 @@ type Store interface {
 	BulkUpsertStudents(ctx context.Context, classID int64, list []model.Student) (int, error)
 	DeleteStudent(ctx context.Context, id int64) error
 
-	// Utility
+	// Classrooms (考场教室)
+	ListClassrooms(ctx context.Context) ([]model.Classroom, error)
+	CreateClassroom(ctx context.Context, r *model.Classroom) error
+	DeleteClassroom(ctx context.Context, id int64) error
+
+	// Utility & Snapshots
+	BackupToFile(ctx context.Context, dstPath string) error
 	ResetToSeed(ctx context.Context) error
 }
