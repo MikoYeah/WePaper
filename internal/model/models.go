@@ -47,8 +47,10 @@ type PaperLayout struct {
 	ShowSeal       bool   `json:"showSeal"`
 	ShowScoreTable bool   `json:"showScoreTable"`
 	ShowFooter     bool   `json:"showFooter"`
-	ShowNotice     bool   `json:"showNotice"`
-	SecretMark     string `json:"secretMark"`
+	ShowNotice      bool   `json:"showNotice"`
+	NoticeText      string `json:"noticeText,omitempty"`
+	ExtraHeaderNote string `json:"extraHeaderNote,omitempty"` // e.g., 可能用到的相对原子质量
+	SecretMark      string `json:"secretMark"`
 	FontSize       string `json:"fontSize"`
 	LineHeight     string `json:"lineHeight"`
 	MarginMm       int    `json:"marginMm"`

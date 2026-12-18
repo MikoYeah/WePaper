@@ -157,7 +157,14 @@ func (c *Compiler) GenerateSource(paper model.Paper, qMap map[int64]model.Questi
 	}
 
 	if l.ShowNotice && !isTeacher {
-		fmt.Fprintf(&header, "#v(4pt)\n#rect(width: 100%%, stroke: 0.5pt + luma(140), inset: 6pt)[#text(size: 8.5pt)[*注意事项：*1. 答题前请将密封线内姓名、考号填写清楚。2. 请用黑色签字笔规范作答。3. 本卷满分 %g 分，时长 %d 分钟。]]\n", grandTotal, paper.Duration)
+		notice := l.NoticeText
+		if notice == "" {
+			notice = fmt.Sprintf("1. 答题前请将姓名、考号填写清楚。2. 请用黑色签字笔规范作答。3. 本卷满分 %g 分，时长 %d 分钟。", grandTotal, paper.Duration)
+		}
+		fmt.Fprintf(&header, "#v(4pt)\n#block(width: 100%%, inset: (y: 4pt))[#text(size: 8.5pt)[*注意事项：* #linebreak() %s]]\n", strings.ReplaceAll(escapeTypst(notice), "\n", " #linebreak() "))
+	}
+	if l.ExtraHeaderNote != "" {
+		fmt.Fprintf(&header, "#v(2pt)\n#align(left)[#text(size: 8.5pt)[%s]]\n", escapeTypst(l.ExtraHeaderNote))
 	}
 	header.WriteString("#v(4pt)\n#line(length: 100%, stroke: 0.9pt)\n#v(6pt)\n")
 

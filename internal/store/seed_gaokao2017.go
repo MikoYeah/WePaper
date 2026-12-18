@@ -28,7 +28,9 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 		return err
 	}
 
-	buildPaper := func(title, subtitle, status string, duration int, pageSize string, specs []qSpec) (*model.Paper, []model.Question, error) {
+	const gaokaoNotice = "1．答卷前，考生务必将自己的姓名、准考证号填写在答题卡上。\n2．回答选择题时，选出每小题答案后，用铅笔把答题卡上对应题目的答案标号涂黑，如需改动，用橡皮擦干净后，再选涂其它答案标号。回答非选择题时，将答案写在答题卡上，写在本试卷上无效。\n3．考试结束后，将本试卷和答题卡一并交回。"
+
+	buildPaper := func(title, subtitle, status string, duration int, pageSize, extraNote string, specs []qSpec) (*model.Paper, []model.Question, error) {
 		items := make([]model.PaperItem, 0, len(specs))
 		qs := make([]model.Question, 0, len(specs))
 		for _, sp := range specs {
@@ -50,7 +52,8 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 			Status:   status,
 			Duration: duration,
 			Layout: model.PaperLayout{
-				PageSize: pageSize, Mode: "student", ShowSeal: true, ShowScoreTable: true, ShowFooter: true, ShowNotice: true,
+				PageSize: pageSize, Mode: "student", ShowSeal: false, ShowScoreTable: false, ShowFooter: true, ShowNotice: true,
+				NoticeText: gaokaoNotice, ExtraHeaderNote: extraNote,
 				SecretMark: "绝密★启用前", FontSize: "13px", LineHeight: "1.75", MarginMm: 18, AnswerStyle: "blank",
 			},
 			Items: items,
@@ -89,9 +92,9 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 		{model.Question{Type: "short", Content: "【选修 4-4 坐标系与参数方程】在直角坐标系 $xOy$ 中，曲线 $C$ 的参数方程为 $x=3\\cos\\theta, y=\\sin\\theta$（$\\theta$ 为参数），直线 $l$ 的参数方程为 $x=a+4t, y=1-t$（$t$ 为参数）。（1）若 $a=-1$，求 $C$ 与 $l$ 的交点坐标；（2）若 $C$ 上的点到 $l$ 距离的最大值为 $\\sqrt{17}$，求 $a$。", Options: []string{}, Answer: "（1）$(3,0)$ 与 $(-\\frac{21}{25}, \\frac{24}{25})$；（2）$a=8$ 或 $a=-16$。", Analysis: "消参化为椭圆 $\\frac{x^2}{9}+y^2=1$ 与直线 $x+4y-4-a=0$，利用辅助角公式求点到直线最大距离。", Difficulty: 3, Tags: []string{"数学", "参数方程", "2017河南高考"}}, "四、选考题", 10, 5},
 	}
 	mathPaper, mathQs, err := buildPaper(
-		"2017年普通高等学校招生全国统一考试（河南·全国Ⅰ卷）理科数学",
-		"2017年6月7日 · 理科数学（闭卷 · 8K 标准双栏）",
-		"locked", 120, "8K", mathSpecs,
+		"理科数学",
+		"2017年普通高等学校招生全国统一考试",
+		"locked", 120, "8K", "", mathSpecs,
 	)
 	if err != nil {
 		return err
@@ -99,36 +102,36 @@ func (s *SQLiteStore) insertSeedData(ctx context.Context) error {
 
 	// 2. 语文（22题 · 满分 150 分 · 150 分钟）
 	if _, _, err := buildPaper(
-		"2017年普通高等学校招生全国统一考试（河南·全国Ⅰ卷）语文",
-		"2017年6月7日 · 语文（闭卷 · 8K 标准双栏）",
-		"locked", 150, "8K", gaokao2017ChineseSpecs(),
+		"语  文",
+		"2017年普通高等学校招生全国统一考试",
+		"locked", 150, "8K", "", gaokao2017ChineseSpecs(),
 	); err != nil {
 		return err
 	}
 
 	// 3. 英语（39题 · 满分 150 分 · 120 分钟）
 	if _, _, err := buildPaper(
-		"2017年普通高等学校招生全国统一考试（河南·全国Ⅰ卷）英语",
-		"2017年6月8日 · 英语（闭卷 · 8K 标准双栏）",
-		"locked", 120, "8K", gaokao2017EnglishSpecs(),
+		"英  语",
+		"2017年普通高等学校招生全国统一考试",
+		"locked", 120, "8K", "", gaokao2017EnglishSpecs(),
 	); err != nil {
 		return err
 	}
 
-	// 4. 理科综合（35题 · 满分 300 分 · 150 分钟）
+	// 4. 理科综合能力测试（35题 · 满分 300 分 · 150 分钟）
 	if _, _, err := buildPaper(
-		"2017年普通高等学校招生全国统一考试（河南·全国Ⅰ卷）理科综合",
-		"2017年6月8日 · 物理 / 化学 / 生物（闭卷 · 8K 标准双栏）",
-		"locked", 150, "8K", gaokao2017ScienceSpecs(),
+		"理科综合能力测试",
+		"2017年普通高等学校招生全国统一考试",
+		"locked", 150, "8K", "可能用到的相对原子质量：H 1  C 12  N 14  O 16  S 32  Cl 35.5  K 39  Ti 48  Fe 56  I 127", gaokao2017ScienceSpecs(),
 	); err != nil {
 		return err
 	}
 
-	// 5. 文科综合（43题 · 满分 300 分 · 150 分钟）
+	// 5. 文科综合能力测试（43题 · 满分 300 分 · 150 分钟）
 	if _, _, err := buildPaper(
-		"2017年普通高等学校招生全国统一考试（河南·全国Ⅰ卷）文科综合",
-		"2017年6月8日 · 政治 / 历史 / 地理（闭卷 · 8K 标准双栏）",
-		"locked", 150, "8K", gaokao2017ArtsSpecs(),
+		"文科综合能力测试",
+		"2017年普通高等学校招生全国统一考试",
+		"locked", 150, "8K", "", gaokao2017ArtsSpecs(),
 	); err != nil {
 		return err
 	}
