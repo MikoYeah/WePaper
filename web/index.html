@@ -73,6 +73,13 @@
     }
     .paper-cols-1 { display: grid; grid-template-columns: 1fr; flex: 1; min-height: 0; }
     .paper-col { min-width: 0; overflow: visible; }
+    .paper-opt-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; row-gap: 2px; margin-top: 4px; padding-left: 16px; font-size: 0.94em; }
+    .paper-tf-row { display: flex; gap: 24px; margin-top: 4px; padding-left: 16px; font-size: 0.94em; }
+    .paper-q-block { margin-bottom: 10px; }
+    .paper-sec-head { margin-top: 8px; margin-bottom: 6px; font-weight: 700; font-size: 13px; line-height: 1.6; }
+    .paper-hdr-sub { font-size: 15px; font-weight: 700; line-height: 1.45; letter-spacing: 0.025em; }
+    .paper-hdr-title { font-size: 22px; font-weight: 700; line-height: 1.35; letter-spacing: 0.14em; margin-top: 6px; }
+    .paper-notice { font-size: 12px; line-height: 1.75; margin-bottom: 6px; text-align: left; }
     .paper-sheet-page { break-after: page; page-break-after: always; }
     .paper-sheet-page:last-child { break-after: auto; page-break-after: auto; }
     .question-block { break-inside: avoid; page-break-inside: avoid; }
@@ -1231,14 +1238,14 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       const sheetH = Math.round(fmt.heightMm * 3.7795);
       const colsPerSheet = fmt.cols;
       const colW = Math.floor((sheetW - padLeft - padPx - (colsPerSheet === 2 ? 64 : 0)) / colsPerSheet);
-      const usableH = sheetH - padPx * 2 - (l.showFooter ? 38 : 0);
+      const usableH = sheetH - padPx * 2 - (l.showFooter ? 30 : 0);
 
-      // Measure each block's exact rendered height in an offscreen column of exact colW
+      // Measure each block's exact rendered height (flow-root preserves vertical margins accurately)
       let meas = document.getElementById('wepaper-measurer');
       if (!meas) {
         meas = document.createElement('div');
         meas.id = 'wepaper-measurer';
-        meas.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;';
+        meas.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;display:flow-root;box-sizing:border-box;';
         document.body.appendChild(meas);
       }
       meas.className = 'font-serif text-zinc-900';
@@ -1246,7 +1253,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
 
       const heights = blocks.map(b => {
         meas.innerHTML = b.html;
-        return Math.ceil(meas.getBoundingClientRect().height) + (b.gapAfter || 0);
+        return Math.ceil(meas.getBoundingClientRect().height);
       });
       meas.innerHTML = '';
 
@@ -1306,12 +1313,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       });
       const secretHtml = l.secretMark ? `<div class="font-serif text-[11px] font-bold tracking-widest text-zinc-800 mb-1">${l.secretMark}</div>` : '';
       const scoreTableHtml = (l.showScoreTable && !isTeacher && sections.length) ? `<div class="flex justify-center my-3"><table class="border-collapse border border-zinc-800 text-[11.5px] text-center font-serif"><tr><th class="border border-zinc-800 px-3 py-1 font-normal">题号</th>${sections.map(s=>`<th class="border border-zinc-800 px-3 py-1 font-normal">${s.name.split('、')[0]}</th>`).join('')}<th class="border border-zinc-800 px-3.5 py-1 font-normal">总分</th><th class="border border-zinc-800 px-3.5 py-1 font-normal">核分人</th></tr><tr><td class="border border-zinc-800 px-3 py-2">得分</td>${sections.map(()=>`<td class="border border-zinc-800 px-4 py-2"></td>`).join('')}<td class="border border-zinc-800 px-4 py-2"></td><td class="border border-zinc-800 px-4 py-2"></td></tr></table></div>` : '';
-      const noticeHtml = (l.showNotice && !isTeacher) ? `<div class="font-serif text-[12px] text-zinc-900 leading-[1.8] mb-1.5 text-left"><div>注意事项：</div><div class="space-y-0.5">${(l.noticeText || `1．答卷前，考生务必将自己的姓名、准考证号填写在答题卡上。\n2．回答选择题时，选出每小题答案后，用铅笔把答题卡上对应题目的答案标号涂黑，如需改动，用橡皮擦干净后，再选涂其它答案标号。回答非选择题时，将答案写在答题卡上，写在本试卷上无效。\n3．考试结束后，将本试卷和答题卡一并交回。`).split('\n').map(ln=>`<p style="text-indent:2em">${escapeHtml(ln)}</p>`).join('')}</div></div>` : '';
-      const extraNoteHtml = l.extraHeaderNote ? `<p class="font-serif text-[12px] text-zinc-900 leading-[1.8] mb-2 text-left" style="text-indent:2em">${escapeHtml(l.extraHeaderNote)}</p>` : '';
+      const noticeHtml = (l.showNotice && !isTeacher) ? `<div class="paper-notice font-serif text-zinc-900"><div>注意事项：</div><div>${(l.noticeText || `1．答卷前，考生务必将自己的姓名、准考证号填写在答题卡上。\n2．回答选择题时，选出每小题答案后，用铅笔把答题卡上对应题目的答案标号涂黑，如需改动，用橡皮擦干净后，再选涂其它答案标号。回答非选择题时，将答案写在答题卡上，写在本试卷上无效。\n3．考试结束后，将本试卷和答题卡一并交回。`).split('\n').map(ln=>`<p style="text-indent:2em;margin:1px 0">${escapeHtml(ln)}</p>`).join('')}</div></div>` : '';
+      const extraNoteHtml = l.extraHeaderNote ? `<p class="paper-notice font-serif text-zinc-900" style="text-indent:2em">${escapeHtml(l.extraHeaderNote)}</p>` : '';
 
       const blocks = [{
-        html: `<div class="mb-3">${secretHtml}<div class="text-center"><input value="${escapeHtml(paper.subtitle||'')}" oninput="editingPaper.subtitle=this.value" placeholder="点击输入考试名称" class="w-full text-center font-sans text-[15px] font-bold tracking-wide text-zinc-950 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none" /><input value="${escapeHtml(paper.title)}" oninput="editingPaper.title=this.value" placeholder="点击输入科目名称" class="w-full text-center font-serif text-[22px] font-bold tracking-[0.14em] text-zinc-950 mt-1.5 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none pb-0.5" />${isTeacher ? `<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷 · 含参考答案与解析】</div>` : ''}</div>${scoreTableHtml}${noticeHtml}${extraNoteHtml}</div>`,
-        gapAfter: 6
+        html: `<div style="margin-bottom:10px">${secretHtml}<div class="text-center"><input value="${escapeHtml(paper.subtitle||'')}" oninput="editingPaper.subtitle=this.value" placeholder="点击输入考试名称" class="paper-hdr-sub w-full text-center font-sans text-zinc-950 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none" /><input value="${escapeHtml(paper.title)}" oninput="editingPaper.title=this.value" placeholder="点击输入科目名称" class="paper-hdr-title w-full text-center font-serif text-zinc-950 bg-transparent border-b border-transparent hover:border-zinc-300 focus:border-zinc-900 focus:outline-none pb-0.5" />${isTeacher ? `<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷 · 含参考答案与解析】</div>` : ''}</div>${scoreTableHtml}${noticeHtml}${extraNoteHtml}</div>`
       }];
 
       if (!sections.length) {
@@ -1328,16 +1334,15 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         const uniformScore = sec.entries.length > 1 && sec.entries.every(e => Number(e.it.score) === Number(sec.entries[0].it.score)) && sec.name.includes('每小题');
         blocks.push({
           keepWithNext: true,
-          html: `<div class="flex items-start justify-between gap-2 mt-2 mb-2"><h3 class="font-bold text-[13px] leading-relaxed">${escapeHtml(sec.name)}${sec.name.includes('共') ? '' : `（共 ${sec.total} 分）`}</h3><div class="font-sans text-[11px] flex items-center gap-1 text-zinc-400 shrink-0"><button type="button" onclick="openPaperBankPicker('${secEsc}')" class="px-1.5 py-0.5 rounded hover:bg-zinc-100 hover:text-zinc-900">+ 选题</button><button type="button" onclick="openPaperItemEditor(null, '${secEsc}')" class="px-1.5 py-0.5 rounded hover:bg-zinc-100 hover:text-zinc-900">+ 新写</button></div></div>`,
-          gapAfter: 4
+          html: `<div class="paper-sec-head flex items-start justify-between gap-2"><h3>${escapeHtml(sec.name)}${sec.name.includes('共') ? '' : `（共 ${sec.total} 分）`}</h3><div class="font-sans text-[11px] font-normal flex items-center gap-1 text-zinc-400 shrink-0"><button type="button" onclick="openPaperBankPicker('${secEsc}')" class="px-1.5 py-0.5 rounded hover:bg-zinc-100 hover:text-zinc-900">+ 选题</button><button type="button" onclick="openPaperItemEditor(null, '${secEsc}')" class="px-1.5 py-0.5 rounded hover:bg-zinc-100 hover:text-zinc-900">+ 新写</button></div></div>`
         });
         sec.entries.forEach(({ it, flatIdx }) => {
           const q = resolvePaperQuestion(it, flatIdx); if (!q) return;
           const n = qNum++;
           const originTag = !it.questionId ? `<span class="px-1 rounded bg-blue-500/20 text-blue-200 text-[10px]">仅本卷</span>` : (it.inline ? `<span class="px-1 rounded bg-amber-500/25 text-amber-200 text-[10px]">本卷已改</span>` : '');
           const opts = (q.options||[]).length ? (q.type==='true_false'
-            ? `<div class="mt-1 pl-4 text-[0.94em] flex gap-6">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>`
-            : `<div class="mt-1 pl-4 grid grid-cols-2 gap-x-6 gap-y-0.5 text-[0.94em]">${q.options.map((o,i)=>`<div>${String.fromCharCode(65+i)}. ${formatMath(o)}</div>`).join('')}</div>`) : '';
+            ? `<div class="paper-tf-row">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>`
+            : `<div class="paper-opt-grid">${q.options.map((o,i)=>`<div>${String.fromCharCode(65+i)}. ${formatMath(o)}</div>`).join('')}</div>`) : '';
           let blanks = '';
           if (!isTeacher && it.blankLines > 0 && l.answerStyle !== 'none') {
             const h = it.blankLines * 28;
@@ -1348,15 +1353,9 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           const ans = isTeacher ? `<div class="mt-1.5 px-2.5 py-1.5 bg-[#FDF5F4] border-l-2 border-[#C23B2B] text-[0.9em]"><div><strong class="text-[#C23B2B]">答案：</strong>${formatMath(q.answer)}</div><div><strong class="text-[#C23B2B]">解析：</strong>${formatMath(q.analysis||'略')}</div></div>` : '';
           const scoreLabel = uniformScore ? '' : `（${it.score}分）`;
           blocks.push({
-            html: `<div class="canvas-q-block mb-3 px-2 py-1 -mx-2" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div class="canvas-q-tools absolute -top-3.5 right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 text-white font-sans text-[11px] shadow-lg">${originTag}<button type="button" onclick="openPaperItemEditor(${flatIdx}, '${secEsc}')" class="px-1.5 py-px rounded bg-zinc-700 hover:bg-zinc-600">编辑</button><button type="button" onclick="swapBuilderQuestion(${flatIdx})" class="px-1.5 py-px rounded hover:bg-zinc-700">换题</button><label class="flex items-center gap-0.5 ml-0.5">分<input type="number" step="0.5" min="0" value="${it.score}" onchange="editingPaper.items[${flatIdx}].score=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-10 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>${q.type==='short'?`<label class="flex items-center gap-0.5">留白<input type="number" min="0" max="15" value="${it.blankLines}" onchange="editingPaper.items[${flatIdx}].blankLines=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-8 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>`:''}<button type="button" onclick="moveBuilderItem(${flatIdx},-1)" class="px-1 hover:text-amber-300">↑</button><button type="button" onclick="moveBuilderItem(${flatIdx},1)" class="px-1 hover:text-amber-300">↓</button><button type="button" onclick="editingPaper.items.splice(${flatIdx},1); renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1 hover:text-red-400">✕</button></div><div>${n}. ${scoreLabel}${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`,
-            gapAfter: 6
+            html: `<div class="canvas-q-block paper-q-block px-2 py-0.5 -mx-2" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div class="canvas-q-tools absolute -top-3.5 right-1 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 text-white font-sans text-[11px] shadow-lg">${originTag}<button type="button" onclick="openPaperItemEditor(${flatIdx}, '${secEsc}')" class="px-1.5 py-px rounded bg-zinc-700 hover:bg-zinc-600">编辑</button><button type="button" onclick="swapBuilderQuestion(${flatIdx})" class="px-1.5 py-px rounded hover:bg-zinc-700">换题</button><label class="flex items-center gap-0.5 ml-0.5">分<input type="number" step="0.5" min="0" value="${it.score}" onchange="editingPaper.items[${flatIdx}].score=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-10 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>${q.type==='short'?`<label class="flex items-center gap-0.5">留白<input type="number" min="0" max="15" value="${it.blankLines}" onchange="editingPaper.items[${flatIdx}].blankLines=Number(this.value||0); renderPaperBuilderStudio(document.getElementById('content-area'))" class="w-8 px-1 py-px rounded bg-zinc-800 text-white font-mono text-center focus:outline-none"/></label>`:''}<button type="button" onclick="moveBuilderItem(${flatIdx},-1)" class="px-1 hover:text-amber-300">↑</button><button type="button" onclick="moveBuilderItem(${flatIdx},1)" class="px-1 hover:text-amber-300">↓</button><button type="button" onclick="editingPaper.items.splice(${flatIdx},1); renderPaperBuilderStudio(document.getElementById('content-area'))" class="px-1 hover:text-red-400">✕</button></div><div>${n}. ${scoreLabel}${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`
           });
         });
-      });
-
-      blocks.push({
-        html: `<div class="mt-3 pt-3 border-t border-dashed border-zinc-300 flex flex-wrap items-center justify-center gap-2 font-sans text-xs text-zinc-600"><button type="button" onclick="openPaperBankPicker()" class="px-3 py-1 rounded border border-zinc-300 bg-white hover:border-zinc-900">+ 从题库继续选题</button><button type="button" onclick="openPaperItemEditor(null, '')" class="px-3 py-1 rounded border border-zinc-300 bg-white hover:border-zinc-900">+ 现场新写一题</button></div>`,
-        gapAfter: 0
       });
       return blocks;
     }
@@ -1368,12 +1367,11 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
       items.forEach(it => { if (!secMap[it.section]) { secMap[it.section] = { name: it.section, items: [], total: 0 }; sections.push(secMap[it.section]); } secMap[it.section].items.push(it); secMap[it.section].total += Number(it.score||0); });
       const secretHtml = l.secretMark ? `<div class="font-serif text-[11px] font-bold tracking-widest text-zinc-800 mb-1">${l.secretMark}</div>` : '';
       const scoreTableHtml = (l.showScoreTable && !isTeacher && sections.length) ? `<div class="flex justify-center my-3"><table class="border-collapse border border-zinc-800 text-[11.5px] text-center font-serif"><tr><th class="border border-zinc-800 px-3 py-1 font-normal">题号</th>${sections.map(s=>`<th class="border border-zinc-800 px-3 py-1 font-normal">${s.name.split('、')[0]}</th>`).join('')}<th class="border border-zinc-800 px-3.5 py-1 font-normal">总分</th><th class="border border-zinc-800 px-3.5 py-1 font-normal">核分人</th></tr><tr><td class="border border-zinc-800 px-3 py-2">得分</td>${sections.map(()=>`<td class="border border-zinc-800 px-4 py-2"></td>`).join('')}<td class="border border-zinc-800 px-4 py-2"></td><td class="border border-zinc-800 px-4 py-2"></td></tr></table></div>` : '';
-      const noticeHtml = (l.showNotice && !isTeacher) ? `<div class="font-serif text-[12px] text-zinc-900 leading-[1.8] mb-1.5 text-left"><div>注意事项：</div><div class="space-y-0.5">${(l.noticeText || `1．答卷前，考生务必将自己的姓名、准考证号填写在答题卡上。\n2．回答选择题时，选出每小题答案后，用铅笔把答题卡上对应题目的答案标号涂黑，如需改动，用橡皮擦干净后，再选涂其它答案标号。回答非选择题时，将答案写在答题卡上，写在本试卷上无效。\n3．考试结束后，将本试卷和答题卡一并交回。`).split('\n').map(ln=>`<p style="text-indent:2em">${escapeHtml(ln)}</p>`).join('')}</div></div>` : '';
-      const extraNoteHtml = l.extraHeaderNote ? `<p class="font-serif text-[12px] text-zinc-900 leading-[1.8] mb-2 text-left" style="text-indent:2em">${escapeHtml(l.extraHeaderNote)}</p>` : '';
+      const noticeHtml = (l.showNotice && !isTeacher) ? `<div class="paper-notice font-serif text-zinc-900"><div>注意事项：</div><div>${(l.noticeText || `1．答卷前，考生务必将自己的姓名、准考证号填写在答题卡上。\n2．回答选择题时，选出每小题答案后，用铅笔把答题卡上对应题目的答案标号涂黑，如需改动，用橡皮擦干净后，再选涂其它答案标号。回答非选择题时，将答案写在答题卡上，写在本试卷上无效。\n3．考试结束后，将本试卷和答题卡一并交回。`).split('\n').map(ln=>`<p style="text-indent:2em;margin:1px 0">${escapeHtml(ln)}</p>`).join('')}</div></div>` : '';
+      const extraNoteHtml = l.extraHeaderNote ? `<p class="paper-notice font-serif text-zinc-900" style="text-indent:2em">${escapeHtml(l.extraHeaderNote)}</p>` : '';
 
       const blocks = [{
-        html: `<div class="mb-3">${secretHtml}<div class="text-center"><div class="font-sans text-[15px] font-bold tracking-wide text-zinc-950">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div><h1 class="font-serif text-[22px] font-bold tracking-[0.14em] text-zinc-950 mt-1.5">${escapeHtml(paper.title)}${abVariant==='B'?'（B 卷）':''}</h1>${isTeacher?'<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷】</div>':''}</div>${scoreTableHtml}${noticeHtml}${extraNoteHtml}</div>`,
-        gapAfter: 6
+        html: `<div style="margin-bottom:10px">${secretHtml}<div class="text-center"><div class="paper-hdr-sub font-sans text-zinc-950">${escapeHtml(paper.subtitle || db.settings.defaultHeader || '')}</div><h1 class="paper-hdr-title font-serif text-zinc-950">${escapeHtml(paper.title)}${abVariant==='B'?'（B 卷）':''}</h1>${isTeacher?'<div class="text-xs text-[#C23B2B] font-semibold mt-1">【教师讲评卷】</div>':''}</div>${scoreTableHtml}${noticeHtml}${extraNoteHtml}</div>`
       }];
 
       let qNum = 1;
@@ -1381,13 +1379,12 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
         const uniformScore = sec.items.length > 1 && sec.items.every(e => Number(e.score) === Number(sec.items[0].score)) && sec.name.includes('每小题');
         blocks.push({
           keepWithNext: true,
-          html: `<h3 class="font-bold text-[13px] leading-relaxed mt-2 mb-2">${escapeHtml(sec.name)}${sec.name.includes('共') ? '' : `（共 ${sec.total} 分）`}</h3>`,
-          gapAfter: 4
+          html: `<h3 class="paper-sec-head">${escapeHtml(sec.name)}${sec.name.includes('共') ? '' : `（共 ${sec.total} 分）`}</h3>`
         });
         sec.items.forEach((it, idx) => {
           const q = resolvePaperQuestion(it, idx); if (!q) return;
           const n = qNum++;
-          const opts = (q.options||[]).length ? (q.type==='true_false' ? `<div class="mt-1 pl-4 text-[0.94em] flex gap-6">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>` : `<div class="mt-1 pl-4 grid grid-cols-2 gap-x-6 gap-y-0.5 text-[0.94em]">${q.options.map((o,i)=>`<div>${String.fromCharCode(65+i)}. ${formatMath(o)}</div>`).join('')}</div>`) : '';
+          const opts = (q.options||[]).length ? (q.type==='true_false' ? `<div class="paper-tf-row">${q.options.map(o=>`<span>（ &nbsp; ）${o}</span>`).join('')}</div>` : `<div class="paper-opt-grid">${q.options.map((o,i)=>`<div>${String.fromCharCode(65+i)}. ${formatMath(o)}</div>`).join('')}</div>`) : '';
           let blanks = '';
           if (!isTeacher && it.blankLines > 0 && l.answerStyle !== 'none') {
             const h = it.blankLines * 28;
@@ -1398,8 +1395,7 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
           const ans = isTeacher ? `<div class="mt-1.5 px-2.5 py-1.5 bg-[#FDF5F4] border-l-2 border-[#C23B2B] text-[0.9em]"><div><strong class="text-[#C23B2B]">答案：</strong>${formatMath(q.answer)}</div><div><strong class="text-[#C23B2B]">解析：</strong>${formatMath(q.analysis||'略')}</div></div>` : '';
           const scoreLabel = uniformScore ? '' : `（${it.score}分）`;
           blocks.push({
-            html: `<div class="mb-3" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div>${n}. ${scoreLabel}${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`,
-            gapAfter: 6
+            html: `<div class="paper-q-block" style="font-size:${l.fontSize||'13px'}; line-height:${l.lineHeight||'1.75'}"><div>${n}. ${scoreLabel}${formatMath(q.content)}</div>${opts}${blanks}${ans}</div>`
           });
         });
       });
@@ -1451,6 +1447,10 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
                 <div style="transform: scale(${builderZoom}); transform-origin: top center;" class="flex flex-col gap-7 items-center shrink-0">
                   ${paginated.html}
                 </div>
+              </div>
+              <div class="no-print mt-4 flex flex-wrap items-center justify-center gap-2 font-sans text-xs">
+                <button type="button" onclick="openPaperBankPicker()" class="px-3.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:border-zinc-900 dark:hover:border-zinc-100 shadow-sm">+ 从题库继续选题</button>
+                <button type="button" onclick="openPaperItemEditor(null, '')" class="px-3.5 py-1.5 rounded-md border border-line-light dark:border-line-dark bg-panel-light dark:bg-panel-dark hover:border-zinc-900 dark:hover:border-zinc-100 shadow-sm">+ 现场新写一题</button>
               </div>
             </div>
 
