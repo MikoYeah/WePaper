@@ -585,7 +585,7 @@ func (s *SQLiteStore) AppendProctorEvent(ctx context.Context, token string, ev m
 		return a.SwitchCount, nil
 	}
 	a.ProctorEvents = append(a.ProctorEvents, ev)
-	if ev.Type == "tab_switch" {
+	if ev.Type == "tab_switch" || ev.Type == "window_blur" || ev.Type == "devtools_open" {
 		a.SwitchCount++
 	}
 	evB, _ := json.Marshal(a.ProctorEvents)

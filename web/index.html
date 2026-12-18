@@ -2540,8 +2540,9 @@ A. $1$  B. $\\sqrt{2}$  C. $2$  D. $2\\sqrt{2}$
     function openDeskProctorModal(attemptId) {
       const seat = (monitorData?.seats || []).find(s => s.id === attemptId);
       if (!seat) return;
+      const evLabels = { tab_switch: '切换标签页', window_blur: '窗口失焦 / 分屏切出', devtools_open: '打开控制台 (DevTools)', copy_attempt: '尝试复制 / 粘贴', exit_fullscreen: '退出全屏' };
       const evHtml = (seat.proctorEvents || []).length
-        ? seat.proctorEvents.map(ev => `<div class="flex justify-between font-mono text-[11px] py-1 border-b border-line-light/60 dark:border-line-dark/60"><span class="text-seal">${ev.type==='tab_switch'?'切换窗口 / 切屏':ev.type}</span><span class="text-zinc-400">${fmtTime(ev.timestamp)}</span></div>`).join('')
+        ? seat.proctorEvents.map(ev => `<div class="flex justify-between font-mono text-[11px] py-1 border-b border-line-light/60 dark:border-line-dark/60"><span class="text-seal">${evLabels[ev.type]||ev.type}</span><span class="text-zinc-400">${fmtTime(ev.timestamp)}</span></div>`).join('')
         : `<div class="text-zinc-400 py-2">无异常切屏记录</div>`;
       openModal(`监考操作 · ${seat.studentName}（${seat.studentNo}）`, `
         <div class="space-y-4 text-xs">

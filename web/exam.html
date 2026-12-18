@@ -41,6 +41,9 @@
       background: #FFFFFF;
       box-shadow: 0 2px 0 -1px #18181B;
     }
+    #exam-view { user-select: none; -webkit-user-select: none; }
+    #exam-view input, #exam-view textarea { user-select: text; -webkit-user-select: text; }
+    @media print { body { display: none !important; } }
   </style>
 </head>
 <body class="min-h-screen text-[13px] antialiased">
@@ -266,10 +269,8 @@
         }
         state = { ...data, flagged: new Set(), lastWarning: '' };
         applyOptionalShuffle();
-        if (state.proctor?.disableCopy) {
-          document.addEventListener('copy', ev => ev.preventDefault());
-          document.addEventListener('contextmenu', ev => ev.preventDefault());
-        }
+        enableExamHardening();
+        mountAntiPhotoWatermark(`${state.studentName} ${state.studentNo}`);
         document.getElementById('entry-view').classList.add('hidden');
         document.getElementById('exam-view').classList.remove('hidden');
         document.getElementById('live-title').textContent = state.paperTitle;
@@ -386,16 +387,95 @@
       if (n > 0) el.className = 'text-[11px] px-2 py-0.5 rounded bg-[#B93829]/15 text-[#B93829] font-mono font-medium';
     }
 
+    let lastFocusEvAt = 0;
+    let devtoolsFlagged = false;
+    let hardeningEnabled = false;
+
+    async function reportProctorEvent(type) {
+      if (!state || !state.token) return;
+      try {
+        const res = await fetch(`/api/exam/attempts/${state.token}/proctor`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type })
+        });
+        const data = await res.json();
+        if (res.ok && typeof data.switchCount === 'number') updateSwitchBadge(data.switchCount);
+      } catch {}
+    }
+
+    function enableExamHardening() {
+      if (hardeningEnabled) return;
+      hardeningEnabled = true;
+
+      // 1. Disable right-click context menu & dragging text/images out
+      document.addEventListener('contextmenu', ev => { if (state) ev.preventDefault(); });
+      document.addEventListener('dragstart', ev => { if (state) ev.preventDefault(); });
+
+      // 2. Disable copy / cut / paste (block copying stems & pasting external answers)
+      ['copy', 'cut', 'paste'].forEach(evtName => {
+        document.addEventListener(evtName, ev => {
+          if (!state) return;
+          ev.preventDefault();
+          showProctorWarningBanner('考场已禁用复制/粘贴操作，请独立作答。');
+          reportProctorEvent('copy_attempt');
+        });
+      });
+
+      // 3. Block F12, DevTools (Ctrl/Cmd+Shift+I/J/C), View Source (U), Save (S), Print (P)
+      document.addEventListener('keydown', ev => {
+        if (!state) return;
+        const k = (ev.key || '').toLowerCase();
+        const mod = ev.ctrlKey || ev.metaKey;
+        const isDevShortcut = ev.key === 'F12' || (mod && ev.shiftKey && ['i', 'j', 'c', 'k'].includes(k)) || (ev.metaKey && ev.altKey && ['i', 'j', 'c', 'u'].includes(k));
+        const isLeakShortcut = mod && ['u', 's', 'p'].includes(k);
+        if (isDevShortcut || isLeakShortcut) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          showProctorWarningBanner(isDevShortcut ? '考场已禁用开发者工具与控制台，异常行为已上报监考台。' : '考场已禁止查看源码、保存或打印试题。');
+          if (isDevShortcut) reportProctorEvent('devtools_open');
+        }
+      }, true);
+
+      // 4. Active DevTools open detection via outer/inner viewport delta
+      setInterval(() => {
+        if (!state) return;
+        const wDiff = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));
+        const hDiff = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));
+        const opened = wDiff > 180 || hDiff > 220;
+        if (opened && !devtoolsFlagged) {
+          devtoolsFlagged = true;
+          showProctorWarningBanner('检测到浏览器控制台（DevTools）已打开，请立即关闭！异常已同步至监考台。');
+          reportProctorEvent('devtools_open');
+        } else if (!opened) {
+          devtoolsFlagged = false;
+        }
+      }, 2000);
+
+      // 5. Window blur detection (catches split-screen / dual-monitor clicks outside exam window)
+      window.addEventListener('blur', () => {
+        if (!state || !state.proctor?.detectSwitch) return;
+        const now = Date.now();
+        if (now - lastFocusEvAt < 2000) return;
+        lastFocusEvAt = now;
+        reportProctorEvent('window_blur');
+      });
+    }
+
+    function mountAntiPhotoWatermark(label) {
+      if (document.getElementById('exam-watermark')) return;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="180"><text x="20" y="100" fill="#18181B" fill-opacity="0.055" font-size="14" font-family="sans-serif" transform="rotate(-24 140 90)">${escapeAttr(label)}</text></svg>`;
+      const div = document.createElement('div');
+      div.id = 'exam-watermark';
+      div.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:40;background-image:url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}");background-repeat:repeat;`;
+      document.body.appendChild(div);
+    }
+
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden && state && state.proctor?.detectSwitch) {
-        try {
-          const res = await fetch(`/api/exam/attempts/${state.token}/proctor`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'tab_switch' })
-          });
-          const data = await res.json();
-          if (res.ok) updateSwitchBadge(data.switchCount);
-        } catch {}
+        const now = Date.now();
+        if (now - lastFocusEvAt < 1500) return;
+        lastFocusEvAt = now;
+        reportProctorEvent('tab_switch');
       }
     });
 
